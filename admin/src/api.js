@@ -1,0 +1,281 @@
+import apiClient from "./lib/apiClient";
+
+function errorMessage(error, fallback) {
+  return (
+    error.response?.data?.message ||
+    error.response?.data?.error ||
+    error.message ||
+    fallback
+  );
+}
+
+async function request(promise, fallback) {
+  try {
+    const response = await promise;
+    return response.data;
+  } catch (error) {
+    const normalized = new AdminApiError(errorMessage(error, fallback), error.response?.status, error);
+    normalized.code = error.response?.data?.code || error.code;
+    throw normalized;
+  }
+}
+
+export class AdminApiError extends Error {
+  constructor(message, status, cause) {
+    super(message, { cause });
+    this.name = "AdminApiError";
+    this.status = status;
+    this.retryable = !status || status >= 500;
+  }
+}
+
+// Drops empty query values so URLs stay clean.
+function query(params = {}) {
+  const clean = {};
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      clean[key] = value;
+    }
+  }
+
+  return clean;
+}
+
+export const adminApi = {
+  login: (credentials) =>
+    request(
+      apiClient.post("/api/admin/auth/login", credentials),
+      "Unable to sign in.",
+    ),
+
+  forgotPasswordRequest: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/forgot-password/request", payload),
+      "Unable to send reset code.",
+    ),
+
+  forgotPasswordReset: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/forgot-password/reset", payload),
+      "Unable to reset password.",
+    ),
+
+  validateInvitation: (payload) =>
+    request(apiClient.post("/api/admin/auth/invitation/validate", payload), "Unable to validate the invitation token."),
+
+  sendSignupOtp: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/signup-otp", payload),
+      "Unable to send the verification code.",
+    ),
+
+  register: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/register", payload),
+      "Unable to create the account.",
+    ),
+
+  me: () =>
+    request(apiClient.get("/api/admin/auth/me"), "Unable to load the admin profile."),
+
+  logout: () =>
+    request(apiClient.post("/api/admin/auth/logout"), "Unable to sign out."),
+
+  accounts: () =>
+    request(apiClient.get("/api/admin/accounts"), "Unable to load admin accounts."),
+
+  updateAccount: (id, payload) =>
+    request(
+      apiClient.patch(`/api/admin/accounts/${id}`, payload),
+      "Unable to update the admin account.",
+    ),
+
+  invitations: () =>
+    request(apiClient.get("/api/admin/invitations"), "Unable to load admin invitations."),
+
+  createInvitation: (payload) =>
+    request(apiClient.post("/api/admin/invitations", payload), "Unable to create the invitation."),
+
+  resendInvitation: (id) =>
+    request(apiClient.post(`/api/admin/invitations/${id}/resend`), "Unable to resend the invitation."),
+
+  revokeInvitation: (id) =>
+    request(apiClient.delete(`/api/admin/invitations/${id}`), "Unable to revoke the invitation."),
+
+  revokeAccount: (id) =>
+    request(apiClient.delete(`/api/admin/accounts/${id}`), "Unable to revoke the admin account."),
+
+  stats: () =>
+    request(
+      apiClient.get("/api/admin/dashboard/stats"),
+      "Unable to load dashboard stats.",
+    ),
+
+  // Persistent workspace records -----------------------------------------
+  clients: (params) => request(apiClient.get("/api/admin/workspace/clients", { params: query(params) }), "Unable to load clients."),
+  client: (id) => request(apiClient.get(`/api/admin/workspace/clients/${id}`), "Unable to load this client."),
+  createClient: (payload) => request(apiClient.post("/api/admin/workspace/clients", payload), "Unable to create client."),
+  updateClient: (id, payload) => request(apiClient.patch(`/api/admin/workspace/clients/${id}`, payload), "Unable to update client."),
+  deleteClient: (id) => request(apiClient.delete(`/api/admin/workspace/clients/${id}`), "Unable to delete client."),
+  projects: (params) => request(apiClient.get("/api/admin/workspace/projects", { params: query(params) }), "Unable to load projects."),
+  project: (id) => request(apiClient.get(`/api/admin/workspace/projects/${id}`), "Unable to load this project."),
+  createProject: (payload) => request(apiClient.post("/api/admin/workspace/projects", payload), "Unable to create project."),
+  updateProject: (id, payload) => request(apiClient.patch(`/api/admin/workspace/projects/${id}`, payload), "Unable to update project."),
+  archiveProject: (id) => request(apiClient.delete(`/api/admin/workspace/projects/${id}`), "Unable to archive project."),
+  team: (params) => request(apiClient.get("/api/admin/workspace/team", { params: query(params) }), "Unable to load team."),
+  teamMember: (id) => request(apiClient.get(`/api/admin/workspace/team/${id}`), "Unable to load this team member."),
+  createTeamMember: (payload) => request(apiClient.post("/api/admin/workspace/team", payload), "Unable to create team member."),
+  updateTeamMember: (id, payload) => request(apiClient.patch(`/api/admin/workspace/team/${id}`, payload), "Unable to update team member."),
+  deleteTeamMember: (id) => request(apiClient.delete(`/api/admin/workspace/team/${id}`), "Unable to delete team member."),
+  activity: (params) => request(apiClient.get("/api/admin/workspace/activity", { params: query(params) }), "Unable to load admin activity."),
+  convertWonEnquiryToClient: (enquiryId, payload = {}) => request(apiClient.post(`/api/admin/workspace/enquiries/${enquiryId}/convert-client`, payload), "Unable to convert enquiry to client."),
+  exportWorkspaceCsv: async (type, params) => {
+    try {
+      return await apiClient.get(`/api/admin/workspace/${type}/export.csv`, { params: query(params), responseType: "blob" });
+    } catch (error) {
+      let message = errorMessage(error, "Unable to export records.");
+      if (error.response?.data instanceof Blob) {
+        try {
+          const payload = JSON.parse(await error.response.data.text());
+          message = payload.message || payload.error || message;
+        } catch {
+          // Keep Axios's fallback when the error response is not JSON.
+        }
+      }
+      throw new AdminApiError(message, error.response?.status, error);
+    }
+  },
+
+  // Enquiries -------------------------------------------------------------
+  enquiries: (params) =>
+    request(
+      apiClient.get("/api/enquiries", { params: query(params) }),
+      "Unable to load enquiries.",
+    ),
+
+  enquiry: (id) =>
+    request(
+      apiClient.get(`/api/enquiries/${id}`),
+      "Unable to load this enquiry.",
+    ),
+
+  updateEnquiryStatus: (id, status) =>
+    request(
+      apiClient.patch(`/api/enquiries/${id}/status`, { status }),
+      "Unable to update the enquiry status.",
+    ),
+
+  addEnquiryNotes: (id, notes) =>
+    request(
+      apiClient.patch(`/api/enquiries/${id}/notes`, { notes }),
+      "Unable to save the enquiry notes.",
+    ),
+
+  // Contacts --------------------------------------------------------------
+  contacts: (params) =>
+    request(
+      apiClient.get("/api/contact", { params: query(params) }),
+      "Unable to load contact messages.",
+    ),
+
+  updateContactStatus: (id, status) =>
+    request(
+      apiClient.patch(`/api/contact/${id}/status`, { status }),
+      "Unable to update the contact status.",
+    ),
+
+  // Portfolio -------------------------------------------------------------
+  portfolio: (params) =>
+    request(
+      apiClient.get("/api/admin/portfolio", { params: query(params) }),
+      "Unable to load portfolio projects.",
+    ),
+
+  createPortfolio: (payload) =>
+    request(apiClient.post("/api/portfolio", payload), "Unable to create the project."),
+
+  updatePortfolio: (id, payload) =>
+    request(
+      apiClient.patch(`/api/portfolio/${id}`, payload),
+      "Unable to update the project.",
+    ),
+
+  togglePortfolioPublish: (id) =>
+    request(
+      apiClient.patch(`/api/portfolio/${id}/publish`),
+      "Unable to change the publish state.",
+    ),
+
+  // Testimonials ----------------------------------------------------------
+  testimonials: (params) =>
+    request(
+      apiClient.get("/api/admin/testimonials", { params: query(params) }),
+      "Unable to load testimonials.",
+    ),
+
+  createTestimonial: (payload) =>
+    request(
+      apiClient.post("/api/testimonials", payload),
+      "Unable to create the testimonial.",
+    ),
+
+  updateTestimonial: (id, payload) =>
+    request(
+      apiClient.patch(`/api/testimonials/${id}`, payload),
+      "Unable to update the testimonial.",
+    ),
+
+  toggleTestimonialPublish: (id) =>
+    request(
+      apiClient.patch(`/api/testimonials/${id}/publish`),
+      "Unable to change the publish state.",
+    ),
+
+  deleteTestimonial: (id) =>
+    request(
+      apiClient.delete(`/api/testimonials/${id}`),
+      "Unable to delete the testimonial.",
+    ),
+
+  // FAQs ------------------------------------------------------------------
+  faqs: (params) =>
+    request(
+      apiClient.get("/api/admin/faqs", { params: query(params) }),
+      "Unable to load FAQs.",
+    ),
+
+  createFAQ: (payload) =>
+    request(apiClient.post("/api/faqs", payload), "Unable to create the FAQ."),
+
+  updateFAQ: (id, payload) =>
+    request(apiClient.patch(`/api/faqs/${id}`, payload), "Unable to update the FAQ."),
+
+  toggleFAQ: (id) =>
+    request(apiClient.patch(`/api/faqs/${id}/toggle`), "Unable to change the FAQ state."),
+
+  deleteFAQ: (id) =>
+    request(apiClient.delete(`/api/faqs/${id}`), "Unable to delete the FAQ."),
+
+  // Services --------------------------------------------------------------
+  services: (params) =>
+    request(
+      apiClient.get("/api/admin/services", { params: query(params) }),
+      "Unable to load services.",
+    ),
+
+  // Legal pages -----------------------------------------------------------
+  privacyPolicy: () =>
+    request(
+      apiClient.get("/api/admin/privacy-policy"),
+      "Unable to load the privacy policy.",
+    ),
+
+  updatePrivacyPolicy: (payload) =>
+    request(
+      apiClient.put("/api/admin/privacy-policy", payload),
+      "Unable to save the privacy policy.",
+    ),
+};
+
+export default adminApi;

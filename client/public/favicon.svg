@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NexCraft">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5b8cff" />
+      <stop offset="0.52" stop-color="#315cff" />
+      <stop offset="1" stop-color="#1b3fc4" />
+    </linearGradient>
+    <clipPath id="tile">
+      <rect width="64" height="64" rx="15" />
+    </clipPath>
+  </defs>
+
+  <rect width="64" height="64" rx="15" fill="url(#bg)" />
+
+  <g clip-path="url(#tile)">
+    <circle cx="14" cy="10" r="26" fill="#ffffff" fill-opacity="0.14" />
+    <circle cx="58" cy="60" r="24" fill="#0b1f8f" fill-opacity="0.22" />
+  </g>
+
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1.5" />
+
+  <path
+    d="M17.5 45.5V18.5L46.5 45.5V18.5"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

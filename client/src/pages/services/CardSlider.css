@@ -1,0 +1,215 @@
+/* SHARED CARD SLIDER (prevents 5+ card grids from wrapping) */
+
+.nxc-card-slider {
+  width: 100%;
+  max-width: 1248px;
+  margin: 0 auto;
+}
+
+.nxc-card-slider__controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.nxc-card-slider__btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+
+  display: inline-grid;
+  place-items: center;
+
+  border: 1px solid rgba(49, 92, 255, 0.2);
+  border-radius: 50%;
+
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--color-primary, #315cff);
+
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.nxc-card-slider__btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(49, 92, 255, 0.42);
+  background: #fff;
+}
+
+.nxc-card-slider__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.nxc-card-slider__btn:focus-visible {
+  outline: 2px solid var(--color-primary, #315cff);
+  outline-offset: 2px;
+}
+
+.nxc-card-slider__track {
+  display: flex;
+  gap: 16px;
+
+  /* vertical breathing room keeps hover lift and shadow unclipped */
+  padding: 5px 0 12px;
+  margin: -5px 0 -12px;
+
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nxc-card-slider__track::-webkit-scrollbar {
+  display: none;
+}
+
+.nxc-card-slider__track:focus-visible {
+  outline: 2px solid var(--color-primary, #315cff);
+  outline-offset: 3px;
+  border-radius: 16px;
+}
+
+.nxc-card-slider__track > * {
+  flex: 0 0 calc((100% - 48px) / 4);
+  width: calc((100% - 48px) / 4);
+  max-width: 300px;
+
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* COMPACT SLIDER: 5 visible on desktop for simple cards */
+
+.nxc-card-slider--compact .nxc-card-slider__track {
+  gap: 12px;
+}
+
+.nxc-card-slider--compact .nxc-card-slider__track > * {
+  flex-basis: calc((100% - 48px) / 5);
+  width: calc((100% - 48px) / 5);
+  max-width: 240px;
+}
+
+@media (max-width: 1280px) {
+  .nxc-card-slider {
+    max-width: 932px;
+  }
+
+  .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 32px) / 3);
+    width: calc((100% - 32px) / 3);
+  }
+
+  .nxc-card-slider--compact {
+    max-width: 996px;
+  }
+
+  .nxc-card-slider--compact .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 36px) / 4);
+    width: calc((100% - 36px) / 4);
+  }
+}
+
+@media (max-width: 980px) {
+  .nxc-card-slider {
+    max-width: 612px;
+  }
+
+  .nxc-card-slider__track {
+    gap: 12px;
+  }
+
+  .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 12px) / 2);
+    width: calc((100% - 12px) / 2);
+  }
+
+  .nxc-card-slider--compact {
+    max-width: 744px;
+  }
+
+  .nxc-card-slider--compact .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 24px) / 3);
+    width: calc((100% - 24px) / 3);
+  }
+}
+
+@media (max-width: 768px) {
+  .nxc-card-slider {
+    max-width: 612px;
+  }
+
+  .nxc-card-slider__track {
+    gap: 12px;
+  }
+
+  .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 12px) / 2);
+    width: calc((100% - 12px) / 2);
+  }
+}
+
+@media (max-width: 680px) {
+  .nxc-card-slider {
+    max-width: 610px;
+  }
+
+  .nxc-card-slider__track {
+    gap: 10px;
+  }
+
+  .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 10px) / 2);
+    width: calc((100% - 10px) / 2);
+  }
+
+  .nxc-card-slider--compact {
+    max-width: 490px;
+  }
+
+  .nxc-card-slider--compact .nxc-card-slider__track {
+    gap: 10px;
+  }
+
+  .nxc-card-slider--compact .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 10px) / 2);
+    width: calc((100% - 10px) / 2);
+  }
+}
+
+@media (max-width: 560px) {
+  .nxc-card-slider {
+    max-width: 300px;
+  }
+
+  .nxc-card-slider__track > * {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 300px;
+  }
+
+  .nxc-card-slider--compact {
+    max-width: 490px;
+  }
+}
+
+@media (max-width: 480px) {
+  .nxc-card-slider--compact {
+    max-width: 260px;
+  }
+
+  .nxc-card-slider--compact .nxc-card-slider__track > * {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: 260px;
+  }
+}

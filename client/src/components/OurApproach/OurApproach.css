@@ -1,0 +1,394 @@
+﻿.our-approach {
+  width: 100%;
+  max-width: 1668px;
+  margin: 14px auto 0;
+  padding: 0 34px;
+  position: relative;
+}
+
+.our-approach__container {
+  width: 100%;
+  padding: 35px 30px 30px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 30px;
+  box-shadow:
+    0 15px 45px rgba(49, 92, 255, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.our-approach__header {
+  margin-bottom: 28px;
+}
+
+.our-approach__eyebrow {
+  display: inline-block;
+  padding: 6px 13px;
+  margin-bottom: 10px;
+  color: var(--color-primary);
+  background: rgba(49, 92, 255, 0.09);
+  border-radius: 50px;
+  font-size: 12px;
+  font-weight: var(--font-weight-subheading);
+}
+
+.our-approach__title {
+  color: var(--color-text-heading);
+  font-family: var(--font-family);
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: var(--font-weight-heading);
+  line-height: 1.15;
+  letter-spacing: -1.5px;
+  margin: 0;
+}
+
+.our-approach__description {
+  margin: 9px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* Process */
+
+.our-approach__process {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 30px;
+}
+
+.our-approach__process::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: rgba(49, 92, 255, 0.13);
+}
+
+.approach-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 5px;
+}
+
+.approach-step__icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 7px;
+  color: var(--color-primary);
+  background: #eaf0ff;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 3px 12px rgba(49, 92, 255, 0.08);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.approach-step__number {
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.approach-step__title {
+  margin: 0 0 6px;
+  color: var(--color-text-heading);
+  font-size: 16px;
+  font-weight: var(--font-weight-heading);
+  line-height: 1.35;
+}
+
+.approach-step__description {
+  max-width: 175px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* Why NexCraft */
+
+.our-approach__why {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* Image */
+
+.our-approach__image {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 300px;
+  overflow: hidden;
+  border-radius: 15px;
+  background: rgba(49, 92, 255, 0.06);
+}
+
+.our-approach__image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Philosophy content */
+
+.our-approach__why-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 15px;
+}
+
+.our-approach__why-eyebrow {
+  display: inline-block;
+  margin-bottom: 7px;
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.our-approach__why-header h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 23px;
+  font-weight: var(--font-weight-heading);
+  letter-spacing: -0.7px;
+}
+
+.our-approach__why-header p {
+  margin: 7px 0 19px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.our-approach__points {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.approach-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.approach-point__number {
+  flex-shrink: 0;
+  width: 29px;
+  height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  background: rgba(49, 92, 255, 0.09);
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.approach-point__content {
+  min-width: 0;
+}
+
+.approach-point__label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.approach-point__content h4 {
+  margin: 0 0 4px;
+  color: var(--color-text-heading);
+  font-size: 14px;
+  font-weight: var(--font-weight-heading);
+  line-height: 1.35;
+}
+
+.approach-point__content p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.our-approach__note {
+  margin: 17px 0 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: right;
+}
+
+/* Responsive - Tablet */
+
+@media (max-width: 1250px) {
+  .our-approach {
+    padding: 0 34px;
+  }
+
+  .our-approach__container {
+    padding: 32px 25px 27px;
+  }
+
+  .our-approach__why-content {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 850px) {
+  .our-approach {
+    padding: 0 34px;
+  }
+
+  .our-approach__container {
+    padding: 30px 22px;
+  }
+
+  .our-approach__process {
+    gap: 8px;
+  }
+
+  .approach-step__description {
+    font-size: 12px;
+  }
+
+  .our-approach__why {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .our-approach__image {
+    min-height: 280px;
+  }
+
+  .our-approach__why-content {
+    padding: 18px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+  .our-approach {
+    margin-top: 12px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 550px) {
+  .our-approach {
+    padding: 0;
+  }
+
+  .our-approach__container {
+    padding: 27px 18px;
+    border-radius: 22px;
+  }
+
+  .our-approach__header {
+    margin-bottom: 22px;
+  }
+
+  .our-approach__title {
+    font-size: 30px;
+    letter-spacing: -1px;
+  }
+
+  .our-approach__description {
+    font-size: 13px;
+  }
+
+  .our-approach__process {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 22px;
+  }
+
+  .our-approach__process::before {
+    display: none;
+  }
+
+  .approach-step__title {
+    font-size: 15px;
+  }
+
+  .approach-step__description {
+    max-width: 150px;
+    font-size: 12px;
+  }
+
+  .our-approach__why {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .our-approach__image {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    border-radius: 15px;
+  }
+
+  .our-approach__image img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .our-approach__why-content {
+    padding: 20px 17px;
+  }
+
+  .our-approach__note {
+    text-align: left;
+  }
+}
+
+@media (max-width: 380px) {
+  .our-approach__image {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .our-approach *,
+  .our-approach *::before,
+  .our-approach *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
