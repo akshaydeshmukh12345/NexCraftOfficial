@@ -1,0 +1,2273 @@
+﻿
+========== FILE: server/routes/admin.content.routes.js ==========
+
+import express from "express";
+
+import {
+  getAdminPortfolio,
+  getAdminTestimonials,
+  getAdminFAQs,
+  getAdminServices,
+} from "../controllers/admin.content.controller.js";
+import { protect, requirePermission } from "../middleware/auth.middleware.js";
+import { ADMIN_PERMISSIONS } from "../config/admin-permissions.js";
+
+const router = express.Router();
+
+// Every content read is admin-only and includes drafts/hidden records.
+router.use(protect, requirePermission(ADMIN_PERMISSIONS.contentRead));
+
+router.get("/portfolio", getAdminPortfolio);
+router.get("/testimonials", getAdminTestimonials);
+router.get("/faqs", getAdminFAQs);
+router.get("/services", getAdminServices);
+
+export default router;
+
+
+========== FILE: server/controllers/admin.content.controller.js ==========
+
+import PortfolioProject from "../models/PortfolioProject.js";
+import Testimonial from "../models/Testimonial.js";
+import FAQ from "../models/FAQ.js";
+import Service from "../models/Service.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import { buildCaseInsensitiveSearch, pickAllowed, safeString } from "../utils/query.js";
+import { getPagination, paginationFields } from "../utils/pagination.js";
+
+function sendList(res, items, total, page, limit) {
+  res.status(200).json({
+    success: true,
+    count: items.length,
+    ...paginationFields(total, page, limit),
+    data: items,
+  });
+}
+
+// @desc    List every portfolio project, including drafts
+// @route   GET /api/admin/portfolio
+// @access  Private (Admin)
+export const getAdminPortfolio = asyncHandler(async (req, res) => {
+  const filter = {};
+  const state = pickAllowed(req.query.state, ["draft", "published"]);
+  const category = safeString(req.query.category);
+
+  if (state) {
+    filter.isPublished = state === "published";
+  }
+
+  if (category) {
+    filter.category = category;
+  }
+
+  const searchConditions = buildCaseInsensitiveSearch(req.query.search, [
+    "title",
+    "tagline",
+    "client",
+    "slug",
+  ]);
+
+  if (searchConditions) {
+    filter.$or = searchConditions;
+  }
+
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [projects, total] = await Promise.all([
+    PortfolioProject.find(filter)
+      .sort({ order: 1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select("-__v"),
+    PortfolioProject.countDocuments(filter),
+  ]);
+
+  sendList(res, projects, total, page, limit);
+});
+
+// @desc    List every testimonial, including hidden ones
+// @route   GET /api/admin/testimonials
+// @access  Private (Admin)
+export const getAdminTestimonials = asyncHandler(async (req, res) => {
+  const filter = {};
+  const state = pickAllowed(req.query.state, ["hidden", "published"]);
+
+  if (state) {
+    filter.isPublished = state === "published";
+  }
+
+  const searchConditions = buildCaseInsensitiveSearch(req.query.search, [
+    "name",
+    "company",
+    "content",
+  ]);
+
+  if (searchConditions) {
+    filter.$or = searchConditions;
+  }
+
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [testimonials, total] = await Promise.all([
+    Testimonial.find(filter)
+      .sort({ order: 1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select("-__v"),
+    Testimonial.countDocuments(filter),
+  ]);
+
+  sendList(res, testimonials, total, page, limit);
+});
+
+// @desc    List every FAQ, including inactive ones
+// @route   GET /api/admin/faqs
+// @access  Private (Admin)
+export const getAdminFAQs = asyncHandler(async (req, res) => {
+  const filter = {};
+  const state = pickAllowed(req.query.state, ["active", "inactive"]);
+  const category = safeString(req.query.category);
+
+  if (state) {
+    filter.isActive = state === "active";
+  }
+
+  if (category) {
+    filter.category = category;
+  }
+
+  const searchConditions = buildCaseInsensitiveSearch(req.query.search, [
+    "question",
+    "answer",
+  ]);
+
+  if (searchConditions) {
+    filter.$or = searchConditions;
+  }
+
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [faqs, total] = await Promise.all([
+    FAQ.find(filter)
+      .sort({ order: 1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select("-__v"),
+    FAQ.countDocuments(filter),
+  ]);
+
+  sendList(res, faqs, total, page, limit);
+});
+
+// @desc    List every service, including deactivated ones
+// @route   GET /api/admin/services
+// @access  Private (Admin)
+export const getAdminServices = asyncHandler(async (req, res) => {
+  const filter = {};
+  const state = pickAllowed(req.query.state, ["active", "inactive"]);
+  const category = safeString(req.query.category);
+
+  if (state) {
+    filter.isActive = state === "active";
+  }
+
+  if (category) {
+    filter.category = category;
+  }
+
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [services, total] = await Promise.all([
+    Service.find(filter)
+      .sort({ order: 1, title: 1 })
+      .skip(skip)
+      .limit(limit)
+      .select("-__v"),
+    Service.countDocuments(filter),
+  ]);
+
+  sendList(res, services, total, page, limit);
+});
+
+
+========== FILE: server/routes/testimonial.routes.js ==========
+
+import express from "express";
+import {
+  getTestimonials,
+  createTestimonial,
+  updateTestimonial,
+  deleteTestimonial,
+  toggleTestimonialPublish,
+} from "../controllers/testimonial.controller.js";
+import { protect, requirePermission } from "../middleware/auth.middleware.js";
+import { ADMIN_PERMISSIONS } from "../config/admin-permissions.js";
+
+const router = express.Router();
+
+// Public: Get all testimonials
+router.route("/").get(getTestimonials);
+
+// Private (Admin): Create testimonial
+router.route("/").post(protect, requirePermission(ADMIN_PERMISSIONS.contentWrite), createTestimonial);
+
+// Private (Admin): Update testimonial
+router.route("/:id").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentWrite), updateTestimonial);
+
+// Private (Admin): Delete testimonial
+router.route("/:id").delete(protect, requirePermission(ADMIN_PERMISSIONS.contentDelete), deleteTestimonial);
+
+// Private (Admin): Toggle publish status
+router.route("/:id/publish").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentPublish), toggleTestimonialPublish);
+
+export default router;
+
+
+========== FILE: server/controllers/testimonial.controller.js ==========
+
+import Testimonial from "../models/Testimonial.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {
+  validateTestimonialCreate,
+  validateTestimonialUpdate,
+} from "../validators/content.validator.js";
+import { buildCaseInsensitiveSearch } from "../utils/query.js";
+import { getPagination, paginationFields } from "../utils/pagination.js";
+
+// @desc    Get all published testimonials
+// @route   GET /api/testimonials
+// @access  Public
+export const getTestimonials = asyncHandler(async (req, res) => {
+  // Hidden testimonials are admin-only now (see /api/admin/testimonials).
+  const filter = { isPublished: true };
+
+  const searchConditions = buildCaseInsensitiveSearch(req.query.search, [
+    "name",
+    "content",
+  ]);
+
+  if (searchConditions) {
+    filter.$or = searchConditions;
+  }
+
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [testimonials, total] = await Promise.all([
+    Testimonial.find(filter)
+      .sort({ order: 1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select("-__v"),
+    Testimonial.countDocuments(filter),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    count: testimonials.length,
+    ...paginationFields(total, page, limit),
+    data: testimonials,
+  });
+});
+
+// @desc    Create testimonial (Admin)
+// @route   POST /api/testimonials
+// @access  Private (Admin)
+export const createTestimonial = asyncHandler(async (req, res) => {
+  const payload = validateTestimonialCreate(req.body);
+
+  const testimonial = new Testimonial({
+    ...payload,
+    isPublished: true,
+  });
+
+  const savedTestimonial = await testimonial.save();
+
+  res.status(201).json({
+    success: true,
+    data: savedTestimonial,
+    message: "Testimonial created successfully",
+  });
+});
+
+// @desc    Update testimonial
+// @route   PATCH /api/testimonials/:id
+// @access  Private (Admin)
+export const updateTestimonial = asyncHandler(async (req, res) => {
+  const payload = validateTestimonialUpdate(req.body);
+
+  const testimonial = await Testimonial.findByIdAndUpdate(
+    req.params.id,
+    payload,
+    { new: true, runValidators: true },
+  ).select("-__v");
+
+  if (!testimonial) {
+    res.status(404);
+    throw new Error("Testimonial not found");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: testimonial,
+    message: "Testimonial updated successfully",
+  });
+});
+
+// @desc    Delete testimonial
+// @route   DELETE /api/testimonials/:id
+// @access  Private (Admin)
+export const deleteTestimonial = asyncHandler(async (req, res) => {
+  const testimonial = await Testimonial.findByIdAndDelete(req.params.id);
+
+  if (!testimonial) {
+    res.status(404);
+    throw new Error("Testimonial not found");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {},
+    message: "Testimonial deleted successfully",
+  });
+});
+
+// @desc    Toggle testimonial publish status
+// @route   PATCH /api/testimonials/:id/publish
+// @access  Private (Admin)
+export const toggleTestimonialPublish = asyncHandler(async (req, res) => {
+  const testimonial = await Testimonial.findById(req.params.id);
+
+  if (!testimonial) {
+    res.status(404);
+    throw new Error("Testimonial not found");
+  }
+
+  testimonial.isPublished = !testimonial.isPublished;
+  await testimonial.save();
+
+  res.status(200).json({
+    success: true,
+    data: { isPublished: testimonial.isPublished },
+    message: `Testimonial ${testimonial.isPublished ? "published" : "unpublished"} successfully`,
+  });
+});
+
+
+========== FILE: server/models/Testimonial.js ==========
+
+import mongoose, { Schema } from "mongoose";
+
+const testimonialSchema = new Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Testimonial author name is required"],
+      trim: true,
+      maxlength: [200, "Name cannot exceed 200 characters"],
+    },
+
+    title: {
+      type: String,
+      trim: true,
+    },
+
+    company: {
+      type: String,
+      trim: true,
+    },
+
+    content: {
+      type: String,
+      required: [true, "Testimonial content is required"],
+    },
+
+    rating: {
+      type: Number,
+      min: [1, "Rating must be at least 1"],
+      max: [5, "Rating must be at most 5"],
+      default: 5,
+    },
+
+    // Project reference (optional)
+    project: {
+      type: Schema.Types.ObjectId,
+      ref: "PortfolioProject",
+    },
+
+    // Status
+    isPublished: {
+      type: Boolean,
+      default: true,
+    },
+
+    order: {
+      type: Number,
+      default: 0,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
+);
+
+// Indexes
+testimonialSchema.index({ isPublished: 1, createdAt: -1 });
+
+export const Testimonial = mongoose.model("Testimonial", testimonialSchema);
+export default Testimonial;
+
+
+========== FILE: server/config/admin-permissions.js ==========
+
+export const ADMIN_PERMISSIONS = Object.freeze({
+  dashboardRead: "dashboard:read",
+  enquiriesRead: "enquiries:read",
+  enquiriesUpdate: "enquiries:update",
+  contactsRead: "contacts:read",
+  contactsUpdate: "contacts:update",
+  contentRead: "content:read",
+  contentWrite: "content:write",
+  contentPublish: "content:publish",
+  contentDelete: "content:delete",
+  accountsManage: "accounts:manage",
+  settingsManage: "settings:manage",
+  clientsRead: "clients:read",
+  clientsWrite: "clients:write",
+  projectsRead: "projects:read",
+  projectsWrite: "projects:write",
+  teamRead: "team:read",
+  teamWrite: "team:write",
+  activityRead: "activity:read",
+});
+
+// Only these operational permissions may be assigned to a TEAM_MEMBER.
+// Account management, settings, publishing/deleting content and the audit log
+// remain owner-only capabilities and are never grantable to a team member.
+export const TEAM_MEMBER_ASSIGNABLE_PERMISSIONS = Object.freeze([
+  ADMIN_PERMISSIONS.dashboardRead,
+  ADMIN_PERMISSIONS.enquiriesRead,
+  ADMIN_PERMISSIONS.enquiriesUpdate,
+  ADMIN_PERMISSIONS.contactsRead,
+  ADMIN_PERMISSIONS.contactsUpdate,
+  ADMIN_PERMISSIONS.contentRead,
+  ADMIN_PERMISSIONS.contentWrite,
+  ADMIN_PERMISSIONS.clientsRead,
+  ADMIN_PERMISSIONS.clientsWrite,
+  ADMIN_PERMISSIONS.projectsRead,
+  ADMIN_PERMISSIONS.projectsWrite,
+  ADMIN_PERMISSIONS.teamRead,
+  ADMIN_PERMISSIONS.teamWrite,
+]);
+
+export const TEAM_MEMBER_ASSIGNABLE_PERMISSION_SET = new Set(
+  TEAM_MEMBER_ASSIGNABLE_PERMISSIONS,
+);
+
+export const ADMIN_ROLES = Object.freeze(["superadmin", "admin", "team_member"]);
+export const ADMIN_ACCOUNT_UPDATE_STATUSES = Object.freeze([
+  "active",
+  "disabled",
+  "suspended",
+  "revoked",
+]);
+
+const permissionsByRole = Object.freeze({
+  admin: new Set([
+    ADMIN_PERMISSIONS.dashboardRead,
+    ADMIN_PERMISSIONS.enquiriesRead,
+    ADMIN_PERMISSIONS.enquiriesUpdate,
+    ADMIN_PERMISSIONS.contactsRead,
+    ADMIN_PERMISSIONS.contactsUpdate,
+    ADMIN_PERMISSIONS.clientsRead,
+    ADMIN_PERMISSIONS.clientsWrite,
+    ADMIN_PERMISSIONS.projectsRead,
+    ADMIN_PERMISSIONS.projectsWrite,
+    ADMIN_PERMISSIONS.teamRead,
+    ADMIN_PERMISSIONS.teamWrite,
+    ADMIN_PERMISSIONS.contentRead,
+    ADMIN_PERMISSIONS.contentWrite,
+  ]),
+  superadmin: new Set(Object.values(ADMIN_PERMISSIONS)),
+});
+
+const KNOWN_ROLES = new Set(ADMIN_ROLES);
+
+export function effectiveAccountStatus(account) {
+  // Documents created before the status field was added remain active.
+  return account?.status || "active";
+}
+
+export function hasAdminPermission(account, permission) {
+  if (!account || effectiveAccountStatus(account) !== "active") return false;
+
+  if (account.role === "superadmin") return true;
+  if (account.role === "admin") {
+    return permissionsByRole.admin.has(permission);
+  }
+
+  // Default-deny for team members: only explicitly assigned, operational
+  // permissions are effective. Anything stored outside the allowlist is ignored.
+  if (account.role === "team_member") {
+    if (!TEAM_MEMBER_ASSIGNABLE_PERMISSION_SET.has(permission)) return false;
+    return Array.isArray(account.permissions) && account.permissions.includes(permission);
+  }
+
+  return false;
+}
+
+export function isKnownAdminRole(role) {
+  return KNOWN_ROLES.has(role);
+}
+
+export function isTeamMemberAssignablePermission(permission) {
+  return TEAM_MEMBER_ASSIGNABLE_PERMISSION_SET.has(permission);
+}
+
+export function sanitizeAssignedPermissions(role, permissions) {
+  if (role !== "team_member" || !Array.isArray(permissions)) return [];
+  return Array.from(
+    new Set(
+      permissions.filter(
+        (permission) =>
+          typeof permission === "string" &&
+          TEAM_MEMBER_ASSIGNABLE_PERMISSION_SET.has(permission),
+      ),
+    ),
+  );
+}
+
+
+========== FILE: server/validators/content.validator.js ==========
+
+import ApiError from "../utils/ApiError.js";
+import {
+  email,
+  numberInRange,
+  objectId,
+  objectIdArray,
+  oneOf,
+  slugify,
+  stringArray,
+  text,
+} from "./helpers.js";
+
+export const SERVICE_CATEGORIES = [
+  "web-development",
+  "digital-marketing",
+  "video-editing",
+  "graphic-design",
+];
+
+function has(source, key) {
+  return Object.prototype.hasOwnProperty.call(source, key);
+}
+
+function ensureNotEmpty(payload, message) {
+  if (Object.keys(payload).length === 0) {
+    throw ApiError.badRequest(message);
+  }
+  return payload;
+}
+
+// ---------------------------------------------------------------- portfolio
+
+const PORTFOLIO_TEXT_FIELDS = [
+  ["category", 100],
+  ["client", 200],
+  ["tagline", 300],
+  ["description", 5000],
+  ["targetAudience", 300],
+  ["timeline", 100],
+  ["budget", 100],
+  ["caseStudy", 20000],
+  ["heroImage", 500],
+  ["metaTitle", 160],
+  ["metaDescription", 320],
+];
+
+export function validatePortfolioCreate(body = {}) {
+  const title = text(body.title, {
+    field: "Project title",
+    required: true,
+    max: 200,
+  });
+
+  const payload = {
+    title,
+    slug: slugify(body.slug || title),
+    goals: stringArray(body.goals, { field: "Goals", maxItems: 30 }) || [],
+    technologies:
+      stringArray(body.technologies, { field: "Technologies", maxItems: 50 }) ||
+      [],
+    services: objectIdArray(body.services, { field: "Services" }) || [],
+    processImages:
+      stringArray(body.processImages, {
+        field: "Process images",
+        maxItems: 20,
+        maxLength: 1000,
+      }) || [],
+    order: numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    }),
+  };
+
+  for (const [field, max] of PORTFOLIO_TEXT_FIELDS) {
+    payload[field] = text(body[field], { field, max });
+  }
+
+  return payload;
+}
+
+export function validatePortfolioUpdate(body = {}) {
+  const payload = {};
+
+  if (has(body, "title")) {
+    payload.title = text(body.title, {
+      field: "Project title",
+      required: true,
+      max: 200,
+    });
+  }
+
+  if (has(body, "slug")) {
+    payload.slug = slugify(body.slug);
+  }
+
+  for (const [field, max] of PORTFOLIO_TEXT_FIELDS) {
+    if (has(body, field)) {
+      payload[field] = text(body[field], { field, max });
+    }
+  }
+
+  if (has(body, "goals")) {
+    payload.goals =
+      stringArray(body.goals, { field: "Goals", maxItems: 30 }) || [];
+  }
+
+  if (has(body, "technologies")) {
+    payload.technologies =
+      stringArray(body.technologies, {
+        field: "Technologies",
+        maxItems: 50,
+      }) || [];
+  }
+
+  if (has(body, "services")) {
+    payload.services = objectIdArray(body.services, { field: "Services" }) || [];
+  }
+
+  if (has(body, "processImages")) {
+    payload.processImages =
+      stringArray(body.processImages, {
+        field: "Process images",
+        maxItems: 20,
+        maxLength: 1000,
+      }) || [];
+  }
+
+  if (has(body, "order")) {
+    payload.order = numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    });
+  }
+
+  return ensureNotEmpty(payload, "No valid portfolio fields were provided");
+}
+
+// -------------------------------------------------------------- testimonial
+
+export function validateTestimonialCreate(body = {}) {
+  return {
+    name: text(body.name, { field: "Name", required: true, max: 200 }),
+    title: text(body.title, { field: "Role", max: 200 }),
+    company: text(body.company, { field: "Company", max: 200 }),
+    content: text(body.content, {
+      field: "Content",
+      required: true,
+      max: 5000,
+    }),
+    rating: numberInRange(body.rating, {
+      field: "Rating",
+      min: 1,
+      max: 5,
+      fallback: 5,
+    }),
+    project: objectId(body.project, { field: "Project" }),
+    order: numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    }),
+  };
+}
+
+export function validateTestimonialUpdate(body = {}) {
+  const payload = {};
+
+  if (has(body, "name")) {
+    payload.name = text(body.name, {
+      field: "Name",
+      required: true,
+      max: 200,
+    });
+  }
+
+  if (has(body, "title")) {
+    payload.title = text(body.title, { field: "Role", max: 200 });
+  }
+
+  if (has(body, "company")) {
+    payload.company = text(body.company, { field: "Company", max: 200 });
+  }
+
+  if (has(body, "content")) {
+    payload.content = text(body.content, {
+      field: "Content",
+      required: true,
+      max: 5000,
+    });
+  }
+
+  if (has(body, "rating")) {
+    payload.rating = numberInRange(body.rating, {
+      field: "Rating",
+      min: 1,
+      max: 5,
+      fallback: 5,
+    });
+  }
+
+  if (has(body, "project")) {
+    payload.project = objectId(body.project, { field: "Project" });
+  }
+
+  if (has(body, "order")) {
+    payload.order = numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    });
+  }
+
+  return ensureNotEmpty(payload, "No valid testimonial fields were provided");
+}
+
+// ---------------------------------------------------------------------- faq
+
+export function validateFaqCreate(body = {}) {
+  return {
+    question: text(body.question, {
+      field: "Question",
+      required: true,
+      max: 500,
+    }),
+    answer: text(body.answer, {
+      field: "Answer",
+      required: true,
+      max: 5000,
+    }),
+    category: text(body.category, { field: "Category", max: 100 }),
+    order: numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    }),
+  };
+}
+
+export function validateFaqUpdate(body = {}) {
+  const payload = {};
+
+  if (has(body, "question")) {
+    payload.question = text(body.question, {
+      field: "Question",
+      required: true,
+      max: 500,
+    });
+  }
+
+  if (has(body, "answer")) {
+    payload.answer = text(body.answer, {
+      field: "Answer",
+      required: true,
+      max: 5000,
+    });
+  }
+
+  if (has(body, "category")) {
+    payload.category = text(body.category, { field: "Category", max: 100 });
+  }
+
+  if (has(body, "order")) {
+    payload.order = numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    });
+  }
+
+  return ensureNotEmpty(payload, "No valid FAQ fields were provided");
+}
+
+// ------------------------------------------------------------------ service
+
+export function validateServiceCreate(body = {}) {
+  const title = text(body.title, {
+    field: "Service title",
+    required: true,
+    max: 200,
+  });
+  const category = oneOf(body.category, SERVICE_CATEGORIES, {
+    field: "Category",
+  });
+
+  if (!category) {
+    throw ApiError.badRequest("Category is required");
+  }
+
+  return {
+    title,
+    slug: slugify(body.slug || title),
+    category,
+    shortTitle: text(body.shortTitle, { field: "Short title", max: 100 }),
+    description: text(body.description, {
+      field: "Description",
+      required: true,
+      max: 5000,
+    }),
+    overview: text(body.overview, { field: "Overview", max: 5000 }),
+    details: stringArray(body.details, { field: "Details", maxItems: 30 }) || [],
+    suitableFor:
+      stringArray(body.suitableFor, { field: "Suitable for", maxItems: 30 }) ||
+      [],
+    icon: text(body.icon, { field: "Icon", max: 100 }),
+    visual: text(body.visual, { field: "Visual", max: 100 }) || "design",
+    visualLabel: text(body.visualLabel, { field: "Visual label", max: 200 }),
+    order: numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    }),
+    metaTitle: text(body.metaTitle, { field: "Meta title", max: 160 }),
+    metaDescription: text(body.metaDescription, {
+      field: "Meta description",
+      max: 320,
+    }),
+  };
+}
+
+// ------------------------------------------------------------ privacy policy
+
+const MAX_PRIVACY_SECTIONS = 30;
+
+function validatePrivacySections(value) {
+  if (value === undefined || value === null) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    throw ApiError.badRequest("Sections must be a list");
+  }
+
+  if (value.length > MAX_PRIVACY_SECTIONS) {
+    throw ApiError.badRequest(
+      `A privacy policy can contain at most ${MAX_PRIVACY_SECTIONS} sections`,
+    );
+  }
+
+  return value.map((section, index) => {
+    if (!section || typeof section !== "object" || Array.isArray(section)) {
+      throw ApiError.badRequest(`Section ${index + 1} must be an object`);
+    }
+
+    const label = `Section ${index + 1}`;
+    const heading = text(section.heading, {
+      field: `${label} heading`,
+      required: true,
+      max: 180,
+    });
+    const body = text(section.body, {
+      field: `${label} body`,
+      required: true,
+      max: 20000,
+    });
+
+    return { heading, body };
+  });
+}
+
+export function validatePrivacyPolicyUpdate(body = {}) {
+  const title = text(body.title, {
+    field: "Page title",
+    required: true,
+    max: 160,
+  });
+  const kicker = text(body.kicker, {
+    field: "Kicker",
+    max: 80,
+  });
+  const intro = text(body.intro, {
+    field: "Intro",
+    max: 8000,
+  });
+  const lastUpdated = text(body.lastUpdated, {
+    field: "Last updated label",
+    max: 80,
+  });
+  const sections = validatePrivacySections(body.sections);
+  const contactTitle = text(body.contactTitle, {
+    field: "Contact heading",
+    max: 160,
+  });
+  const contactBody = text(body.contactBody, {
+    field: "Contact details",
+    max: 8000,
+  });
+  const contactEmail = email(body.contactEmail, {
+    field: "Contact email",
+    required: false,
+  });
+  const isPublished = body.isPublished === true || body.isPublished === "true";
+
+  if (isPublished && sections.length === 0) {
+    throw ApiError.badRequest("Add at least one policy section before publishing");
+  }
+
+  return {
+    kicker: kicker || "NEXCRAFT STUDIO / LEGAL",
+    title,
+    intro,
+    lastUpdated,
+    sections,
+    contactTitle,
+    contactBody,
+    contactEmail,
+    isPublished,
+  };
+}
+
+export function validateServiceUpdate(body = {}) {
+  const payload = {};
+
+  if (has(body, "title")) {
+    payload.title = text(body.title, {
+      field: "Service title",
+      required: true,
+      max: 200,
+    });
+  }
+
+  if (has(body, "slug")) {
+    payload.slug = slugify(body.slug);
+  }
+
+  if (has(body, "category")) {
+    payload.category = oneOf(body.category, SERVICE_CATEGORIES, {
+      field: "Category",
+    });
+  }
+
+  const simpleFields = [
+    ["shortTitle", 100],
+    ["description", 5000],
+    ["overview", 5000],
+    ["icon", 100],
+    ["visual", 100],
+    ["visualLabel", 200],
+    ["metaTitle", 160],
+    ["metaDescription", 320],
+  ];
+
+  for (const [field, max] of simpleFields) {
+    if (has(body, field)) {
+      payload[field] = text(body[field], { field, max });
+    }
+  }
+
+  if (has(body, "details")) {
+    payload.details =
+      stringArray(body.details, { field: "Details", maxItems: 30 }) || [];
+  }
+
+  if (has(body, "suitableFor")) {
+    payload.suitableFor =
+      stringArray(body.suitableFor, { field: "Suitable for", maxItems: 30 }) ||
+      [];
+  }
+
+  if (has(body, "order")) {
+    payload.order = numberInRange(body.order, {
+      field: "Order",
+      min: 0,
+      max: 100000,
+      fallback: 0,
+    });
+  }
+
+  return ensureNotEmpty(payload, "No valid service fields were provided");
+}
+
+
+========== FILE: admin/src/pages/AdminTestimonialsPage.jsx ==========
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  BadgeCheck,
+  FilterX,
+  MessageSquareQuote,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+} from "lucide-react";
+
+import { adminApi } from "../api";
+import useAdminData from "../hooks/useAdminData";
+import useAdminMutation from "../hooks/useAdminMutation";
+import useDebouncedValue from "../hooks/useDebouncedValue";
+import {
+  AdminPagination,
+  AdminState,
+  Avatar,
+  Button,
+  Drawer,
+  EmptyState,
+  Field,
+  Kpi,
+  Notice,
+  PageHeader,
+  StatusPill,
+} from "../components";
+import { formatDate } from "../format";
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
+
+const PAGE_SIZE = 10;
+
+const EMPTY_FORM = {
+  name: "",
+  title: "",
+  company: "",
+  content: "",
+  rating: 5,
+  order: 0,
+};
+
+const STATE_CHIPS = [
+  { id: "", label: "All feedback" },
+  { id: "published", label: "Published" },
+  { id: "hidden", label: "Hidden" },
+];
+
+function seedForm(initial) {
+  const form = { ...EMPTY_FORM };
+  if (!initial) return form;
+  Object.keys(EMPTY_FORM).forEach((key) => {
+    if (initial[key] !== undefined && initial[key] !== null) {
+      form[key] = initial[key];
+    }
+  });
+  return form;
+}
+
+function Stars({ rating, size = 13 }) {
+  const value = Math.max(0, Math.min(5, Number(rating) || 0));
+  return (
+    <span className="stars" aria-label={`${value} out of 5`}>
+      {Array.from({ length: 5 }).map((_, index) => (
+        <Star
+          key={index}
+          size={size}
+          fill={index < value ? "currentColor" : "none"}
+          strokeWidth={index < value ? 0 : 1.4}
+          aria-hidden="true"
+        />
+      ))}
+    </span>
+  );
+}
+
+function TestimonialForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
+  const [form, setForm] = useState(() => seedForm(initial));
+
+  function update(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      [name]: name === "rating" || name === "order" ? Number(value) || 0 : value,
+    }));
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    onSubmit({
+      name: form.name.trim(),
+      title: form.title.trim(),
+      company: form.company.trim(),
+      content: form.content.trim(),
+      rating: Math.max(1, Math.min(5, Number(form.rating) || 5)),
+      order: Number(form.order) || 0,
+    });
+  }
+
+  return (
+    <form id="testimonial-form" className="stack" onSubmit={submit}>
+      <div className="form-grid">
+        <Field label="Name" required>
+          <input name="name" value={form.name} onChange={update} required maxLength={200} />
+        </Field>
+        <Field label="Role / title">
+          <input name="title" value={form.title} onChange={update} maxLength={200} />
+        </Field>
+        <Field
+          label="Company"
+          hint="Shown as the card label on the Client reviews page."
+        >
+          <input name="company" value={form.company} onChange={update} maxLength={200} />
+        </Field>
+        <Field label="Rating">
+          <select name="rating" value={form.rating} onChange={update}>
+            {[5, 4, 3, 2, 1].map((value) => (
+              <option key={value} value={value}>
+                {value} / 5
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Display order"
+          hint="Lower numbers appear first. The first published review is featured."
+        >
+          <input name="order" type="number" min="0" value={form.order} onChange={update} />
+        </Field>
+        <Field label="Quote" required className="field--full">
+          <textarea
+            name="content"
+            rows={6}
+            value={form.content}
+            onChange={update}
+            maxLength={5000}
+            required
+          />
+        </Field>
+      </div>
+
+      <div>
+        <span className="field-label">Preview</span>
+        <figure className="quote-preview" style={{ marginTop: 8 }}>
+          <Stars rating={form.rating} />
+          <blockquote style={{ marginTop: 10, fontSize: "1.1rem" }}>
+            â€œ{form.content.trim() || "The client quote will appear here."}â€
+          </blockquote>
+          <figcaption>
+            <Avatar name={form.name || "Client"} />
+            <div>
+              <strong>{form.name || "Client name"}</strong>
+              <span>{[form.title, form.company].filter(Boolean).join(" Â· ") || "Role"}</span>
+            </div>
+          </figcaption>
+        </figure>
+      </div>
+    </form>
+  );
+}
+
+export default function AdminTestimonialsPage() {
+  const admin = getAdminUser();
+  const canPublish = hasPermission(admin, ADMIN_PERMISSION.contentPublish);
+  const canDelete = hasPermission(admin, ADMIN_PERMISSION.contentDelete);
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState("");
+  const [sort, setSort] = useState("newest");
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 350);
+  const mutation = useAdminMutation();
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, state]);
+
+  const loader = useCallback(
+    () =>
+      adminApi.testimonials({
+        page,
+        limit: PAGE_SIZE,
+        state,
+        search: debouncedSearch,
+      }),
+    [page, state, debouncedSearch],
+  );
+
+  const { data, loading, refreshing, error, reload } = useAdminData(loader);
+  const testimonials = data?.data || [];
+
+  const sorted = useMemo(() => {
+    const rows = [...testimonials];
+    rows.sort((a, b) => {
+      if (sort === "rating") return (b.rating || 0) - (a.rating || 0);
+      if (sort === "order") return (a.order || 0) - (b.order || 0);
+      if (sort === "name") return (a.name || "").localeCompare(b.name || "");
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
+    return rows;
+  }, [testimonials, sort]);
+
+  const publishedHere = testimonials.filter((item) => item.isPublished).length;
+  const rated = testimonials.filter((item) => Number(item.rating) > 0);
+  const averageRating = rated.length
+    ? (rated.reduce((sum, item) => sum + Number(item.rating), 0) / rated.length).toFixed(1)
+    : "â€”";
+  const filtered = Boolean(debouncedSearch || state);
+
+  async function handleCreate(payload) {
+    const result = await mutation.run(() => adminApi.createTestimonial(payload), {
+      successMessage: "Testimonial created.",
+    });
+    if (result.ok) {
+      setCreating(false);
+      setNotice(
+        "Testimonial added and live on the Client reviews page. Use Hide to unpublish it.",
+      );
+      await reload();
+    }
+  }
+
+  async function handleUpdate(payload) {
+    if (!editing) return;
+    const result = await mutation.run(
+      () => adminApi.updateTestimonial(editing._id, payload),
+      { successMessage: "Testimonial updated." },
+    );
+    if (result.ok) {
+      setEditing(null);
+      setNotice("Testimonial updated.");
+      await reload();
+    }
+  }
+
+  async function handleToggle(testimonial) {
+    const result = await mutation.run(
+      () => adminApi.toggleTestimonialPublish(testimonial._id),
+      { successMessage: testimonial.isPublished ? "Testimonial hidden." : "Testimonial published." },
+    );
+    if (result.ok) {
+      setNotice(testimonial.isPublished ? "Testimonial hidden." : "Testimonial published.");
+      await reload();
+    }
+  }
+
+  async function handleDelete(testimonial) {
+    if (!window.confirm(`Delete the testimonial from ${testimonial.name}?`)) return;
+    const result = await mutation.run(
+      () => adminApi.deleteTestimonial(testimonial._id),
+      { successMessage: "Testimonial deleted." },
+    );
+    if (result.ok) {
+      if (editing?._id === testimonial._id) setEditing(null);
+      setNotice("Testimonial deleted.");
+      await reload();
+    }
+  }
+
+  return (
+    <AdminState loading={loading} error={error} onRetry={reload}>
+      <PageHeader
+        eyebrow="CONTENT"
+        title="Client words, published with care."
+        description="Add approved client feedback, edit the wording, reorder the cards and control what appears on the Client reviews page. The first published review (lowest display order) is featured."
+        meta={
+          <>
+            <span>{data?.total ?? 0} total testimonials</span>
+            <span>{publishedHere} published in this view</span>
+            <span>{averageRating} average rating here</span>
+          </>
+        }
+        actions={
+          <Button
+            icon={Plus}
+            onClick={() => {
+              setEditing(null);
+              mutation.reset();
+              setCreating(true);
+            }}
+          >
+            New testimonial
+          </Button>
+        }
+      />
+
+      {mutation.error && (
+        <div style={{ marginBottom: 14 }}>
+          <Notice tone="danger">{mutation.error}</Notice>
+        </div>
+      )}
+      {notice && (
+        <div style={{ marginBottom: 14 }}>
+          <Notice
+            tone="success"
+            action={
+              <button type="button" className="button button--plain button--sm" onClick={() => setNotice("")}>
+                Dismiss
+              </button>
+            }
+          >
+            {notice}
+          </Notice>
+        </div>
+      )}
+
+      <div className="kpi-grid" style={{ marginBottom: 16 }}>
+        <Kpi label="Total feedback" value={data?.total ?? 0} hint="All testimonial records" icon={MessageSquareQuote} />
+        <Kpi label="Published here" value={publishedHere} hint="Visible on the website" icon={BadgeCheck} tone="emerald" />
+        <Kpi label="Hidden here" value={testimonials.length - publishedHere} hint="Awaiting approval or archived" icon={Star} tone="amber" />
+        <Kpi label="Average rating" value={averageRating} hint="From records in this view" icon={Star} tone="gold" />
+      </div>
+
+      <div className="filter-chips" style={{ marginBottom: 12 }}>
+        {STATE_CHIPS.map((chip) => (
+          <button
+            key={chip.id || "all"}
+            type="button"
+            className={state === chip.id ? "chip is-active" : "chip"}
+            onClick={() => setState(chip.id)}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="toolbar" style={{ marginBottom: 14 }}>
+        <label className="search-field">
+          <span className="visually-hidden">Search testimonials</span>
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search name, company or quoteâ€¦"
+          />
+        </label>
+        <label className="select-field">
+          <span className="visually-hidden">Sort testimonials</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort testimonials">
+            <option value="newest">Newest first</option>
+            <option value="rating">Highest rating</option>
+            <option value="order">Display order</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={FilterX}
+            onClick={() => {
+              setSearch("");
+              setState("");
+            }}
+          >
+            Clear
+          </Button>
+        )}
+        <span className="toolbar-meta">{testimonials.length} shown</span>
+      </div>
+
+      {sorted.length === 0 ? (
+        <EmptyState
+          icon={MessageSquareQuote}
+          title={filtered ? "No testimonials match this view" : "No testimonials yet"}
+          description={
+            filtered
+              ? "Try another state or clear the search to see all feedback."
+              : "Add approved client feedback to start building the Client reviews page."
+          }
+          action={
+            filtered ? (
+              <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setState(""); }}>
+                Clear filters
+              </Button>
+            ) : (
+              <Button size="sm" icon={Plus} onClick={() => setCreating(true)}>
+                New testimonial
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <div className="grid-2">
+          {sorted.map((testimonial) => (
+            <div key={testimonial._id} className="stack" style={{ gap: 8 }}>
+              <figure className="quote-preview">
+                <Stars rating={testimonial.rating} />
+                <blockquote style={{ marginTop: 10 }}>â€œ{testimonial.content}â€</blockquote>
+                <figcaption>
+                  <Avatar name={testimonial.name} />
+                  <div style={{ flex: 1 }}>
+                    <strong>{testimonial.name}</strong>
+                    <span>
+                      {[testimonial.title, testimonial.company].filter(Boolean).join(" Â· ") ||
+                        "Client"}
+                    </span>
+                  </div>
+                  <StatusPill
+                    status={testimonial.isPublished ? "emerald" : "slate"}
+                    label={testimonial.isPublished ? "Published" : "Hidden"}
+                  />
+                </figcaption>
+              </figure>
+
+              <div className="row row--between wrap">
+                <span className="subtle">
+                  Added {formatDate(testimonial.createdAt)} Â· Display order{" "}
+                  {testimonial.order ?? 0}
+                </span>
+                <div className="row wrap">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCreating(false);
+                      mutation.reset();
+                      setEditing(testimonial);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  {canPublish && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleToggle(testimonial)}
+                      disabled={mutation.pending}
+                    >
+                      {testimonial.isPublished ? "Hide" : "Publish"}
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      icon={Trash2}
+                      onClick={() => handleDelete(testimonial)}
+                      disabled={mutation.pending}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <AdminPagination
+        page={data?.page || page}
+        pages={data?.pages || 1}
+        total={data?.total || 0}
+        onChange={setPage}
+        disabled={loading || refreshing}
+      />
+
+      <div className="local-banner" style={{ marginTop: 14 }}>
+        <BadgeCheck size={16} aria-hidden="true" />
+        <span>
+          <strong>Consent first.</strong> New testimonials go live on the Client
+          reviews page as soon as they are created. Confirm the client has
+          approved the exact wording before adding one, and use Hide to remove
+          a review from public view at any time.
+        </span>
+      </div>
+
+      <Drawer
+        open={creating}
+        onClose={() => setCreating(false)}
+        title="Add a testimonial"
+        subtitle="Saved to the real testimonials collection."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreating(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="testimonial-form" disabled={mutation.pending}>
+              {mutation.pending ? "Savingâ€¦" : "Create testimonial"}
+            </Button>
+          </>
+        }
+      >
+        <TestimonialForm
+          initial={null}
+          submitLabel="Create testimonial"
+          pending={mutation.pending}
+          onSubmit={handleCreate}
+          onCancel={() => setCreating(false)}
+        />
+      </Drawer>
+
+      <Drawer
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title="Edit testimonial"
+        subtitle={editing?.name || ""}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="testimonial-form" disabled={mutation.pending}>
+              {mutation.pending ? "Savingâ€¦" : "Save changes"}
+            </Button>
+          </>
+        }
+      >
+        {editing && (
+          <TestimonialForm
+            key={editing._id}
+            initial={editing}
+            submitLabel="Save changes"
+            pending={mutation.pending}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Drawer>
+    </AdminState>
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminBadge.jsx ==========
+
+export default function AdminBadge({ tone = "neutral", children }) {
+  const toneClass =
+    tone === "attention"
+      ? "amber"
+      : tone === "success"
+        ? "emerald"
+        : tone === "danger"
+          ? "danger"
+          : tone === "info"
+            ? "sky"
+            : "slate";
+
+  return <span className={`pill pill--${toneClass}`}>{children}</span>;
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminCard.jsx ==========
+
+import { Panel } from "./ui";
+
+// Compatibility wrapper around the shared Panel primitive.
+export default function AdminCard({
+  title,
+  subtitle,
+  footer,
+  children,
+  className = "",
+}) {
+  return (
+    <Panel
+      title={title}
+      description={subtitle}
+      footer={footer}
+      className={className}
+    >
+      {children}
+    </Panel>
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminNotice.jsx ==========
+
+export default function AdminNotice({ tone = "info", children }) {
+  return (
+    <p className={`notice notice--${tone}`} role={tone === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminPageHeader.jsx ==========
+
+import { PageHeader } from "./ui";
+
+export default function AdminPageHeader({ eyebrow, title, description, actions, meta }) {
+  return (
+    <PageHeader
+      eyebrow={eyebrow}
+      title={title}
+      description={description}
+      actions={actions}
+      meta={meta}
+    />
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminPagination.jsx ==========
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
+import { Button } from "./ui";
+
+export default function AdminPagination({
+  page = 1,
+  pages = 1,
+  total = 0,
+  onChange,
+  disabled = false,
+}) {
+  const safePages = Math.max(1, pages || 1);
+
+  return (
+    <div className="pagination">
+      <span className="pagination-meta">
+        {total.toLocaleString("en-GB")} total Â· page {page} of {safePages}
+      </span>
+      <div className="pagination-actions">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={ChevronLeft}
+          onClick={() => onChange?.(page - 1)}
+          disabled={disabled || page <= 1}
+        >
+          Previous
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange?.(page + 1)}
+          disabled={disabled || page >= safePages}
+        >
+          Next
+          <ChevronRight size={14} aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminState.jsx ==========
+
+import { SkeletonPage } from "./ui";
+
+export default function AdminState({
+  loading,
+  error,
+  onRetry,
+  empty,
+  emptyMessage,
+  children,
+}) {
+  if (loading) {
+    return <SkeletonPage />;
+  }
+
+  if (error) {
+    return (
+      <div className="state state--error" role="alert">
+        <p>{error}</p>
+        {onRetry && (
+          <button type="button" className="button button--ghost button--sm" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (empty) {
+    return (
+      <div className="state" role="status">
+        {emptyMessage || "Nothing here yet."}
+      </div>
+    );
+  }
+
+  return children;
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminTable.jsx ==========
+
+export default function AdminTable({
+  head = [],
+  isEmpty = false,
+  emptyMessage = "Nothing here yet.",
+  emptyAction = null,
+  children,
+}) {
+  return (
+    <div className="table-wrap">
+      <table className="data-table">
+        <thead>
+          <tr>
+            {head.map((column, index) => (
+              <th key={typeof column === "string" ? column : `col-${index}`}>
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {isEmpty ? (
+            <tr>
+              <td className="table-empty" colSpan={head.length || 1}>
+                <span>{emptyMessage}</span>
+                {emptyAction}
+              </td>
+            </tr>
+          ) : (
+            children
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\AdminToolbar.jsx ==========
+
+import { Search } from "lucide-react";
+
+export function AdminToolbar({ children }) {
+  return <div className="toolbar">{children}</div>;
+}
+
+export function AdminSearchInput({
+  value,
+  onChange,
+  placeholder = "Searchâ€¦",
+  label = "Search",
+}) {
+  return (
+    <label className="search-field">
+      <span className="visually-hidden">{label}</span>
+      <Search size={15} aria-hidden="true" />
+      <input
+        type="search"
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+export function AdminFilterSelect({
+  value,
+  onChange,
+  options = [],
+  label = "Filter",
+}) {
+  return (
+    <label className="select-field">
+      <span className="visually-hidden">{label}</span>
+      <select
+        value={value}
+        aria-label={label}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function AdminToolbarMeta({ children }) {
+  return <p className="toolbar-meta">{children}</p>;
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\index.js ==========
+
+export { default as AdminPageHeader } from "./AdminPageHeader";
+export { default as AdminState } from "./AdminState";
+export { default as AdminBadge } from "./AdminBadge";
+export { default as AdminCard } from "./AdminCard";
+export { default as AdminTable } from "./AdminTable";
+export { default as AdminPagination } from "./AdminPagination";
+export { default as AdminNotice } from "./AdminNotice";
+export {
+  AdminToolbar,
+  AdminSearchInput,
+  AdminFilterSelect,
+  AdminToolbarMeta,
+} from "./AdminToolbar";
+export { default as RouteLoading } from "./RouteLoading";
+export * from "./ui";
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\RouteLoading.jsx ==========
+
+import { SkeletonPage } from "./ui";
+
+export default function RouteLoading() {
+  return (
+    <div className="page-transition">
+      <SkeletonPage />
+    </div>
+  );
+}
+
+
+========== FILE: C:\Users\akshay deshmukh\OneDrive\Desktop\NexCraft\admin\src\components\ui.jsx ==========
+
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
+import { Check, Copy, Inbox, X } from "lucide-react";
+
+import { initials } from "../constants";
+
+export function Button({
+  to,
+  variant = "primary",
+  size = "md",
+  icon: Icon,
+  children,
+  className = "",
+  type = "button",
+  ...props
+}) {
+  const classes = [
+    "button",
+    `button--${variant}`,
+    size === "sm" ? "button--sm" : "",
+    !children ? "button--icon" : "",
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const content = (
+    <>
+      {Icon && <Icon size={size === "sm" ? 14 : 16} aria-hidden="true" />}
+      {children && <span>{children}</span>}
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link to={to} className={classes} {...props}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button type={type} className={classes} {...props}>
+      {content}
+    </button>
+  );
+}
+
+export function IconButton({ label, children, className = "", ...props }) {
+  return (
+    <button
+      type="button"
+      className={`icon-button ${className}`.trim()}
+      aria-label={label}
+      title={label}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function PageHeader({ eyebrow, title, description, actions, meta }) {
+  return (
+    <header className="page-header">
+      <div className="page-header-copy">
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h1 className="page-title">{title}</h1>
+        {description && <p className="page-sub">{description}</p>}
+        {meta && <div className="page-meta">{meta}</div>}
+      </div>
+      {actions && <div className="page-actions">{actions}</div>}
+    </header>
+  );
+}
+
+export function Panel({
+  title,
+  description,
+  actions,
+  children,
+  footer,
+  flush = false,
+  className = "",
+  ...props
+}) {
+  return (
+    <section className={`panel ${className}`.trim()} {...props}>
+      {(title || actions) && (
+        <header className="panel-head">
+          <div>
+            {title && <h2>{title}</h2>}
+            {description && <p>{description}</p>}
+          </div>
+          {actions && <div className="panel-actions">{actions}</div>}
+        </header>
+      )}
+      <div className={flush ? "panel-body panel-body--flush" : "panel-body"}>
+        {children}
+      </div>
+      {footer && <footer className="panel-foot">{footer}</footer>}
+    </section>
+  );
+}
+
+export function Kpi({ label, value, hint, icon: Icon, to, tone = "default" }) {
+  const Tag = to ? Link : "div";
+  const props = to ? { to } : {};
+
+  return (
+    <Tag className={`kpi kpi--${tone}`} {...props}>
+      <div className="kpi-top">
+        <span className="kpi-label">{label}</span>
+        {Icon && (
+          <span className="kpi-icon">
+            <Icon size={15} aria-hidden="true" />
+          </span>
+        )}
+      </div>
+      <strong className="kpi-value">{value}</strong>
+      {hint && <span className="kpi-hint">{hint}</span>}
+    </Tag>
+  );
+}
+
+export function StatusPill({ status, label, tone }) {
+  const resolvedTone = tone || status || "slate";
+  return (
+    <span className={`pill pill--${resolvedTone}`}>
+      <span className="pill-dot" aria-hidden="true" />
+      {label || status}
+    </span>
+  );
+}
+
+export function LocalBadge({ label = "Local workspace" }) {
+  return (
+    <span
+      className="pill pill--slate"
+      title="Preview or browser-local feature."
+    >
+      <span className="pill-dot" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+export function Progress({ value = 0, tone = "gold", label }) {
+  const clamped = Math.max(0, Math.min(100, Number(value) || 0));
+  return (
+    <div className="progress" aria-label={label || `${clamped}% complete`}>
+      <span
+        className={`progress-fill progress-fill--${tone}`}
+        style={{ width: `${clamped}%` }}
+      />
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon: Icon = Inbox,
+  title,
+  description,
+  action,
+  compact = false,
+}) {
+  return (
+    <div className={compact ? "empty empty--compact" : "empty"}>
+      <span className="empty-icon">
+        <Icon size={compact ? 18 : 22} aria-hidden="true" />
+      </span>
+      <strong>{title}</strong>
+      {description && <p>{description}</p>}
+      {action && <div className="empty-action">{action}</div>}
+    </div>
+  );
+}
+
+export function Tabs({ tabs, value, onChange, label = "Sections" }) {
+  return (
+    <div className="tabs" role="tablist" aria-label={label}>
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={value === tab.id}
+          className={value === tab.id ? "tab is-active" : "tab"}
+          onClick={() => onChange(tab.id)}
+        >
+          {tab.label}
+          {tab.count !== undefined && (
+            <span className="tab-count">{tab.count}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Avatar({ name, size = "md", tone = "gold" }) {
+  return (
+    <span className={`avatar avatar--${size} avatar--${tone}`} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+export function Field({ label, hint, required, children, className = "" }) {
+  return (
+    <label className={`field ${className}`.trim()}>
+      {label && (
+        <span className="field-label">
+          {label}
+          {required && <em aria-hidden="true"> *</em>}
+        </span>
+      )}
+      {children}
+      {hint && <span className="field-hint">{hint}</span>}
+    </label>
+  );
+}
+
+export function Segmented({ options, value, onChange, label }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          className={value === option.id ? "segmented-item is-active" : "segmented-item"}
+          onClick={() => onChange(option.id)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function CopyButton({ value, label = "Copy", className = "" }) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value || "");
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className={`copy-button ${className}`.trim()}
+      onClick={handleCopy}
+      aria-label={copied ? "Copied" : `${label} ${value || ""}`}
+    >
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+      <span>{copied ? "Copied" : label}</span>
+    </button>
+  );
+}
+
+function useDialog(open, onClose) {
+  useEffect(() => {
+    if (!open) return undefined;
+
+    function onKeyDown(event) {
+      if (event.key === "Escape") onClose();
+    }
+
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previous;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+}
+
+export function Modal({ open, onClose, title, description, children, footer, size }) {
+  const titleId = useId();
+  useDialog(open, onClose);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="overlay" role="presentation" onMouseDown={onClose}>
+      <div
+        className={`modal ${size ? `modal--${size}` : ""}`.trim()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="modal-head">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {description && <p>{description}</p>}
+          </div>
+          <IconButton label="Close" onClick={onClose}>
+            <X size={17} />
+          </IconButton>
+        </header>
+        <div className="modal-body">{children}</div>
+        {footer && <footer className="modal-foot">{footer}</footer>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function Drawer({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  width = "wide",
+}) {
+  const titleId = useId();
+  useDialog(open, onClose);
+
+  if (!open) return null;
+
+  return createPortal(
+    <div className="overlay overlay--drawer" role="presentation" onMouseDown={onClose}>
+      <aside
+        className={`drawer drawer--${width}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="drawer-head">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
+          <IconButton label="Close" onClick={onClose}>
+            <X size={18} />
+          </IconButton>
+        </header>
+        <div className="drawer-body">{children}</div>
+        {footer && <footer className="drawer-foot">{footer}</footer>}
+      </aside>
+    </div>,
+    document.body,
+  );
+}
+
+export function SkeletonPage({ rows = 3 }) {
+  return (
+    <div className="skeleton-page" role="status" aria-live="polite">
+      <span className="visually-hidden">Loadingâ€¦</span>
+      <div className="skeleton skeleton--eyebrow" />
+      <div className="skeleton skeleton--title" />
+      <div className="skeleton-grid">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div className="skeleton skeleton--card" key={`card-${index}`} />
+        ))}
+      </div>
+      <div className="skeleton skeleton--table" />
+      {rows > 3 && <div className="skeleton skeleton--table" />}
+    </div>
+  );
+}
+
+export function Notice({ tone = "info", children, action }) {
+  return (
+    <div className={`notice notice--${tone}`} role={tone === "danger" ? "alert" : "status"}>
+      <div>{children}</div>
+      {action}
+    </div>
+  );
+}
+
+export function InlineMeta({ items = [] }) {
+  return (
+    <div className="inline-meta">
+      {items.map((item) => (
+        <span key={item.label}>
+          <span className="inline-meta-label">{item.label}</span>
+          {item.value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function StatRow({ label, value }) {
+  return (
+    <div className="stat-row">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+export function TextareaCounter({ value, max }) {
+  return (
+    <span className="counter">
+      {value?.length || 0}/{max}
+    </span>
+  );
+}
+
+export function useLocalDraft(initial) {
+  const [draft, setDraft] = useState(initial);
+  return [draft, setDraft];
+}
+
+export function AutofocusInput(props) {
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return <input ref={ref} {...props} />;
+}
+

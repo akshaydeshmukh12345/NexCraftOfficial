@@ -1,0 +1,3523 @@
+﻿
+========== FILE: client/src/pages/Insights.tsx ==========
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  Code2,
+  Layers3,
+  Pencil,
+  Megaphone,
+  ChartNoAxesColumnIncreasing,
+  Lightbulb,
+  Clock3,
+  CalendarDays,
+  Mail,
+  Search,
+  BookOpen,
+} from "lucide-react";
+
+import CardSlider from "./services/CardSlider";
+import "./Insights.css";
+
+type Insight = {
+  _id?: string;
+  id?: string;
+  title: string;
+  slug?: string;
+  category: string;
+  description: string;
+  image?: string;
+  thumbnail?: string;
+  readTime?: number;
+  publishedAt?: string;
+  featured?: boolean;
+  articleUrl?: string;
+  content?: string;
+  author?: string;
+};
+
+type InsightsResponse = {
+  insights?: Insight[];
+  featuredInsight?: Insight;
+  categories?: string[];
+};
+
+const API_URL = import.meta.env.VITE_API_URL;
+
+const categoryIcons: Record<string, typeof Code2> = {
+  Technology: Code2,
+  Product: Layers3,
+  Design: Pencil,
+  Marketing: Megaphone,
+  Business: ChartNoAxesColumnIncreasing,
+  AI: Lightbulb,
+};
+
+function formatDate(date?: string) {
+  if (!date) return "Date unavailable";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Date unavailable";
+  }
+
+  return parsedDate.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export default function Insights() {
+  const [insights, setInsights] = useState<Insight[]>([]);
+  const [featuredInsight, setFeaturedInsight] = useState<Insight | null>(null);
+
+  const [categories, setCategories] = useState<string[]>([]);
+  const [activeCategory, setActiveCategory] = useState("All Insights");
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [email, setEmail] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
+  const [subscriptionMessage, setSubscriptionMessage] = useState("");
+  const [subscriptionError, setSubscriptionError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchInsights() {
+      if (!API_URL) {
+        setError("Insights API configuration is not available.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API_URL.replace(/\/$/, "")}/insights`, {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load insights.");
+        }
+
+        const data: InsightsResponse = await response.json();
+
+        const articleList = Array.isArray(data.insights) ? data.insights : [];
+
+        setInsights(articleList);
+
+        setFeaturedInsight(
+          data.featuredInsight ??
+            articleList.find((article) => article.featured) ??
+            null,
+        );
+
+        const apiCategories = Array.isArray(data.categories)
+          ? data.categories
+          : [...new Set(articleList.map((article) => article.category))];
+
+        setCategories(apiCategories);
+        setError("");
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong while loading insights.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchInsights();
+
+    return () => controller.abort();
+  }, []);
+
+  const filteredInsights = useMemo(() => {
+    if (activeCategory === "All Insights") return insights;
+
+    return insights.filter(
+      (article) =>
+        article.category.toLowerCase() === activeCategory.toLowerCase(),
+    );
+  }, [insights, activeCategory]);
+
+  const articleLink = (article: Insight) =>
+    article.articleUrl || "/insights#insights-articles";
+
+  const visibleInsights = useMemo(
+    () =>
+      filteredInsights.filter(
+        (article) =>
+          !(
+            (article._id && article._id === featuredInsight?._id) ||
+            (article.id && article.id === featuredInsight?.id)
+          ),
+      ),
+    [filteredInsights, featuredInsight],
+  );
+
+  const articleCards = visibleInsights.map((article) => (
+    <article
+      className="insights-article-card"
+      key={article._id ?? article.id ?? article.slug}
+    >
+      <a href={articleLink(article)} className="insights-card-image">
+        {article.image || article.thumbnail ? (
+          <img
+            src={article.image || article.thumbnail}
+            alt={article.title}
+            loading="lazy"
+          />
+        ) : (
+          <div className="insights-image-placeholder">
+            <BookOpen size={35} />
+          </div>
+        )}
+      </a>
+
+      <div className="insights-card-content">
+        <span className="insights-card-category">{article.category}</span>
+
+        <a href={articleLink(article)} className="insights-card-title">
+          <h3>{article.title}</h3>
+        </a>
+
+        <p>{article.description}</p>
+
+        <div className="insights-card-footer">
+          <div className="insights-card-meta">
+            <span>
+              <Clock3 size={14} />
+              {article.readTime ?? "â€”"} min read
+            </span>
+
+            <span>
+              <CalendarDays size={14} />
+              {formatDate(article.publishedAt)}
+            </span>
+          </div>
+
+          <a
+            href={articleLink(article)}
+            className="insights-card-arrow"
+            aria-label={`Read ${article.title}`}
+          >
+            <ArrowUpRight size={18} />
+          </a>
+        </div>
+      </div>
+    </article>
+  ));
+
+  async function handleSubscribe(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setSubscriptionMessage("");
+    setSubscriptionError(false);
+
+    if (!email.trim()) return;
+
+    if (!API_URL) {
+      setSubscriptionError(true);
+      setSubscriptionMessage("Newsletter API configuration is unavailable.");
+      return;
+    }
+
+    try {
+      setSubscribing(true);
+
+      const response = await fetch(
+        `${API_URL.replace(/\/$/, "")}/newsletter/subscribe`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email: email.trim() }),
+        },
+      );
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.message || "Subscription failed.");
+      }
+
+      setSubscriptionError(false);
+      setSubscriptionMessage(result.message || "Thank you for subscribing!");
+      setEmail("");
+    } catch (err) {
+      setSubscriptionError(true);
+      setSubscriptionMessage(
+        err instanceof Error ? err.message : "Unable to subscribe right now.",
+      );
+    } finally {
+      setSubscribing(false);
+    }
+  }
+
+  return (
+    <main className="insights-page">
+      <div className="insights-container">
+        {/* HERO */}
+
+        <section className="insights-hero">
+          <div className="insights-hero-content">
+            <span className="insights-eyebrow">
+              <span />
+              OUR INSIGHTS
+            </span>
+
+            <h1>
+              Ideas, Insights &<span> Perspectives.</span>
+            </h1>
+
+            <p>
+              Thoughts, trends and practical insights on technology, design,
+              marketing and digital growth.
+            </p>
+
+            <div className="insights-hero-actions">
+              <a href="#insights-articles" className="insights-primary-btn">
+                Explore Articles
+                <ArrowUpRight size={17} />
+              </a>
+
+              <a href="#insights-newsletter" className="insights-secondary-btn">
+                Subscribe
+                <ArrowUpRight size={17} />
+              </a>
+            </div>
+          </div>
+
+          <div className="insights-hero-visual">
+            <div className="insights-hero-glow" />
+            <div className="insights-hero-orbit orbit-one" />
+            <div className="insights-hero-orbit orbit-two" />
+
+            <div className="insights-floating-icon floating-pencil">
+              <Pencil size={27} />
+            </div>
+
+            <div className="insights-floating-icon floating-bulb">
+              <Lightbulb size={28} />
+            </div>
+
+            <div className="insights-floating-icon floating-search">
+              <Search size={27} />
+            </div>
+
+            <div className="insights-floating-icon floating-layers">
+              <Layers3 size={28} />
+            </div>
+
+            <div className="insights-hero-browser">
+              <div className="insights-browser-header">
+                <span className="insights-browser-dot" />
+                <strong>NexCraft Insights</strong>
+              </div>
+
+              <div className="insights-browser-body">
+                <div className="insights-browser-image">
+                  <div className="insights-browser-mountain" />
+                </div>
+
+                <div className="insights-browser-lines">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              </div>
+
+              <div className="insights-browser-footer">
+                <span />
+                <span />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FEATURED INSIGHT */}
+
+        <section className="insights-featured-section">
+          {loading ? (
+            <div className="insights-featured-skeleton">
+              <div className="insights-featured-skeleton-image" />
+              <div className="insights-featured-skeleton-content">
+                <span />
+                <span />
+                <span />
+              </div>
+            </div>
+          ) : featuredInsight ? (
+            <>
+              <div className="insights-featured-image">
+                {featuredInsight.image || featuredInsight.thumbnail ? (
+                  <img
+                    src={featuredInsight.image || featuredInsight.thumbnail}
+                    alt={featuredInsight.title}
+                  />
+                ) : (
+                  <div className="insights-image-placeholder">
+                    <BookOpen size={42} />
+                  </div>
+                )}
+              </div>
+
+              <div className="insights-featured-content">
+                <span className="insights-eyebrow featured-label">
+                  <span />
+                  FEATURED INSIGHT
+                </span>
+
+                <h2>{featuredInsight.title}</h2>
+
+                <p>{featuredInsight.description}</p>
+
+                <div className="insights-featured-bottom">
+                  <a
+                    href={articleLink(featuredInsight)}
+                    className="insights-read-link"
+                  >
+                    Read Article
+                    <ArrowUpRight size={17} />
+                  </a>
+
+                  <div className="insights-article-meta">
+                    <span>
+                      <Clock3 size={16} />
+                      {featuredInsight.readTime ?? "â€”"} min read
+                    </span>
+
+                    <span>
+                      <CalendarDays size={16} />
+                      {formatDate(featuredInsight.publishedAt)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="insights-featured-empty">
+              <BookOpen size={30} />
+              <h3>Featured insights coming soon</h3>
+              <p>Published articles will appear here.</p>
+            </div>
+          )}
+        </section>
+
+        {/* CATEGORIES */}
+
+        <section className="insights-category-section">
+          <h2>
+            Browse by <span>Category</span>
+          </h2>
+
+          <div className="insights-category-list">
+            <button
+              type="button"
+              className={
+                activeCategory === "All Insights"
+                  ? "insights-category active"
+                  : "insights-category"
+              }
+              onClick={() => setActiveCategory("All Insights")}
+            >
+              All Insights
+            </button>
+
+            {categories.map((category) => {
+              const Icon = categoryIcons[category] ?? Layers3;
+
+              return (
+                <button
+                  type="button"
+                  key={category}
+                  className={
+                    activeCategory === category
+                      ? "insights-category active"
+                      : "insights-category"
+                  }
+                  onClick={() => setActiveCategory(category)}
+                >
+                  <Icon size={17} />
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ARTICLES */}
+
+        <section className="insights-articles-section" id="insights-articles">
+          {loading ? (
+            <CardSlider
+              label="Loading insights"
+              className="insights-articles-slider"
+            >
+              {[1, 2, 3, 4, 5, 6].map((item) => (
+                <div className="insights-card-skeleton" key={item}>
+                  <div />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </CardSlider>
+          ) : error ? (
+            <div className="insights-empty-state">
+              <BookOpen size={32} />
+              <h3>Insights are temporarily unavailable</h3>
+              <p>{error}</p>
+            </div>
+          ) : filteredInsights.length > 0 ? (
+            visibleInsights.length > 4 ? (
+              <CardSlider
+                key={activeCategory}
+                label="Insights articles"
+                className="insights-articles-slider"
+              >
+                {articleCards}
+              </CardSlider>
+            ) : (
+              <div className="insights-articles-grid">{articleCards}</div>
+            )
+          ) : (
+            <div className="insights-empty-state">
+              <BookOpen size={32} />
+              <h3>No articles found</h3>
+              <p>There are currently no articles in this category.</p>
+            </div>
+          )}
+        </section>
+
+        {/* NEWSLETTER */}
+
+        <section className="insights-newsletter" id="insights-newsletter">
+          <div className="insights-newsletter-icon">
+            <Mail size={31} />
+          </div>
+
+          <div className="insights-newsletter-content">
+            <h2>Stay Updated with NexCraft</h2>
+            <p>
+              Get the latest insights, trends and updates delivered to your
+              inbox.
+            </p>
+          </div>
+
+          <form className="insights-newsletter-form" onSubmit={handleSubscribe}>
+            <div className="insights-email-input">
+              <Mail size={17} />
+
+              <input
+                type="email"
+                placeholder="Enter your email address"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+                aria-label="Email address"
+              />
+            </div>
+
+            <button type="submit" disabled={subscribing}>
+              {subscribing ? "Subscribing..." : "Subscribe"}
+              {!subscribing && <ArrowUpRight size={17} />}
+            </button>
+          </form>
+
+          {subscriptionMessage && (
+            <p
+              className={
+                subscriptionError
+                  ? "insights-subscription-message error"
+                  : "insights-subscription-message success"
+              }
+            >
+              {subscriptionMessage}
+            </p>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+
+========== FILE: client/src/pages/Insights.css ==========
+
+/* =========================================
+   NEXCRAFT INSIGHTS PAGE
+   Blue and White Glassmorphism
+========================================= */
+
+.insights-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 12px 34px 30px;
+  overflow: hidden;
+  color: var(--color-heading);
+  font-family: var(--font-primary);
+}
+
+.insights-page *,
+.insights-page *::before,
+.insights-page *::after {
+  box-sizing: border-box;
+}
+
+.insights-container {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.insights-page a {
+  text-decoration: none;
+}
+
+/* COMMON */
+
+.insights-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 13px;
+  color: var(--color-primary);
+  background: rgba(49, 92, 255, 0.1);
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.15px;
+}
+
+.insights-eyebrow > span {
+  width: 17px;
+  height: 2px;
+  border-radius: 5px;
+  background: var(--color-primary);
+}
+
+/* HERO */
+
+.insights-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 25px;
+  min-height: 278px;
+  padding: 35px 32px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 21px;
+  background:
+    radial-gradient(
+      circle at 85% 70%,
+      rgba(111, 165, 255, 0.19),
+      transparent 36%
+    ),
+    linear-gradient(125deg, rgba(255, 255, 255, 0.38), rgba(218, 231, 255, 0.4));
+  box-shadow: 0 7px 25px rgba(34, 65, 125, 0.045);
+}
+
+.insights-hero-content {
+  position: relative;
+  z-index: 3;
+  max-width: 560px;
+}
+
+.insights-hero-content h1 {
+  margin: 13px 0 9px;
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: clamp(37px, 3.7vw, 51px);
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -2px;
+}
+
+.insights-hero-content h1 span {
+  display: block;
+  color: var(--color-primary);
+}
+
+.insights-hero-content > p {
+  max-width: 440px;
+  margin: 0;
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.insights-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 11px;
+  margin-top: 17px;
+}
+
+.insights-primary-btn,
+.insights-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 39px;
+  padding: 9px 17px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 750;
+  transition: 0.25s ease;
+}
+
+.insights-primary-btn {
+  color: #fff;
+  border: 1px solid var(--color-primary);
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-blue);
+}
+
+.insights-primary-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 22px rgba(49, 92, 255, 0.2);
+}
+
+.insights-secondary-btn {
+  color: var(--color-primary);
+  border: 1px solid rgba(49, 92, 255, 0.25);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.insights-secondary-btn:hover {
+  transform: translateY(-2px);
+  background: #fff;
+}
+
+/* HERO VISUAL */
+
+.insights-hero-visual {
+  position: relative;
+  display: flex;
+  min-height: 240px;
+  align-items: center;
+  justify-content: center;
+}
+
+.insights-hero-glow {
+  position: absolute;
+  width: 390px;
+  height: 250px;
+  border-radius: 50%;
+  background: rgba(91, 148, 255, 0.22);
+  filter: blur(50px);
+}
+
+.insights-hero-orbit {
+  position: absolute;
+  width: 410px;
+  height: 180px;
+  border: 1px solid rgba(75, 129, 255, 0.15);
+  border-radius: 50%;
+}
+
+.insights-hero-orbit.orbit-one {
+  transform: rotate(-22deg);
+}
+
+.insights-hero-orbit.orbit-two {
+  width: 450px;
+  height: 220px;
+  transform: rotate(25deg);
+}
+
+.insights-hero-browser {
+  position: relative;
+  z-index: 2;
+  width: min(360px, 78%);
+  padding: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.73);
+  box-shadow: 0 19px 40px rgba(49, 92, 160, 0.15);
+  transform: rotate(-5deg);
+  transition: transform 0.3s ease;
+}
+
+.insights-hero-browser:hover {
+  transform: rotate(-2deg) translateY(-4px);
+}
+
+.insights-browser-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 7px 11px;
+  border-bottom: 1px solid rgba(49, 92, 255, 0.1);
+}
+
+.insights-browser-header strong {
+  color: #18366d;
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.insights-browser-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #315cff;
+  box-shadow: 0 0 0 4px rgba(49, 92, 255, 0.1);
+}
+
+.insights-browser-body {
+  display: grid;
+  grid-template-columns: 1.3fr 0.7fr;
+  gap: 9px;
+  padding: 11px 3px;
+}
+
+.insights-browser-image {
+  position: relative;
+  min-height: 95px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(160deg, #b4d2fa, #e6f1ff);
+}
+
+.insights-browser-mountain {
+  position: absolute;
+  right: -15px;
+  bottom: -22px;
+  left: -15px;
+  height: 75px;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(145deg, #5a91d6, #244e91);
+  transform: rotate(-7deg);
+}
+
+.insights-browser-mountain::after {
+  position: absolute;
+  top: 7px;
+  right: 35px;
+  width: 80px;
+  height: 55px;
+  border-radius: 50% 50% 0 0;
+  background: #83afe6;
+  content: "";
+  transform: rotate(22deg);
+}
+
+.insights-browser-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 4px;
+}
+
+.insights-browser-lines span {
+  width: 100%;
+  height: 7px;
+  border-radius: 5px;
+  background: #bfd5f8;
+}
+
+.insights-browser-lines span:first-child {
+  width: 85%;
+  height: 9px;
+  background: #8db4f4;
+}
+
+.insights-browser-lines span:last-child {
+  width: 60%;
+}
+
+.insights-browser-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 4px;
+}
+
+.insights-browser-footer span {
+  width: 40%;
+  height: 5px;
+  border-radius: 5px;
+  background: #d4e1f5;
+}
+
+.insights-browser-footer span:last-child {
+  width: 20%;
+}
+
+.insights-floating-icon {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  color: var(--color-primary);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.83);
+  box-shadow: 0 10px 24px rgba(46, 92, 173, 0.12);
+  backdrop-filter: blur(12px);
+}
+
+.floating-pencil {
+  top: 3px;
+  left: 5%;
+  transform: rotate(-10deg);
+}
+
+.floating-bulb {
+  top: 0;
+  right: 5%;
+  transform: rotate(9deg);
+}
+
+.floating-search {
+  bottom: 3px;
+  left: 3%;
+  transform: rotate(8deg);
+}
+
+.floating-layers {
+  right: 4%;
+  bottom: 0;
+  transform: rotate(-8deg);
+}
+
+/* FEATURED INSIGHT */
+
+.insights-featured-section {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: center;
+  gap: 30px;
+  min-height: 215px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.27);
+  box-shadow: 0 6px 20px rgba(34, 65, 125, 0.035);
+}
+
+.insights-featured-image {
+  width: 100%;
+  height: 194px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  background: linear-gradient(140deg, #dceaff, #c8ddff);
+}
+
+.insights-featured-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.insights-featured-content {
+  min-width: 0;
+  padding: 10px 10px 10px 0;
+}
+
+.featured-label {
+  padding: 5px 10px;
+  font-size: 9px;
+}
+
+.insights-featured-content h2 {
+  margin: 10px 0 7px;
+  color: var(--color-heading);
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.8px;
+}
+
+.insights-featured-content > p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.insights-featured-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.insights-read-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.insights-read-link:hover {
+  gap: 11px;
+}
+
+.insights-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.insights-article-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334c7a;
+  font-size: 10px;
+}
+
+.insights-featured-empty {
+  display: flex;
+  grid-column: 1 / -1;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  text-align: center;
+}
+
+.insights-featured-empty h3 {
+  margin: 10px 0 4px;
+  color: var(--color-heading);
+}
+
+.insights-featured-empty p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+/* FEATURED SKELETON */
+
+.insights-featured-skeleton {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 25px;
+  min-height: 190px;
+}
+
+.insights-featured-skeleton-image,
+.insights-featured-skeleton-content span,
+.insights-card-skeleton > div,
+.insights-card-skeleton > span {
+  background: linear-gradient(100deg, #dce8fa 25%, #edf3ff 45%, #dce8fa 65%);
+  background-size: 200% 100%;
+  animation: insights-shimmer 1.5s infinite linear;
+}
+
+.insights-featured-skeleton-image {
+  min-height: 180px;
+  border-radius: 13px;
+}
+
+.insights-featured-skeleton-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 13px;
+}
+
+.insights-featured-skeleton-content span {
+  width: 90%;
+  height: 13px;
+  border-radius: 5px;
+}
+
+.insights-featured-skeleton-content span:first-child {
+  width: 45%;
+}
+
+.insights-featured-skeleton-content span:last-child {
+  width: 65%;
+}
+
+@keyframes insights-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* CATEGORIES */
+
+.insights-category-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 17px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.insights-category-section h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+}
+
+.insights-category-section h2 span {
+  color: var(--color-primary);
+}
+
+.insights-category-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.insights-category {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 12px;
+  color: #263e68;
+  border: 1px solid rgba(49, 92, 255, 0.2);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.53);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.insights-category svg {
+  color: var(--color-primary);
+}
+
+.insights-category:hover {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.insights-category.active {
+  color: #fff;
+  border-color: var(--color-primary);
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-blue);
+}
+
+.insights-category.active svg {
+  color: #fff;
+}
+
+/* ARTICLE GRID */
+
+.insights-articles-section {
+  margin-top: 13px;
+  scroll-margin-top: 110px;
+}
+
+.insights-articles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.insights-articles-slider.nxc-card-slider {
+  max-width: none;
+}
+
+.insights-articles-slider .nxc-card-slider__track {
+  gap: 12px;
+}
+
+.insights-articles-slider .nxc-card-slider__track > * {
+  flex-basis: calc((100% - 24px) / 3);
+  width: calc((100% - 24px) / 3);
+  max-width: none;
+}
+
+.insights-article-card {
+  min-width: 0;
+  padding: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 5px 15px rgba(34, 65, 125, 0.04);
+  transition: 0.25s ease;
+}
+
+.insights-article-card:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 9px 20px rgba(49, 92, 255, 0.1);
+}
+
+.insights-card-image {
+  display: block;
+  width: 100%;
+  height: 118px;
+  overflow: hidden;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #e3efff, #cbdfff);
+}
+
+.insights-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.insights-article-card:hover .insights-card-image img {
+  transform: scale(1.04);
+}
+
+.insights-image-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 110px;
+  place-items: center;
+  color: var(--color-primary);
+  background: linear-gradient(145deg, #e3efff, #cbdfff);
+}
+
+.insights-card-content {
+  padding: 8px 7px 3px;
+}
+
+.insights-card-category {
+  display: inline-flex;
+  padding: 4px 9px;
+  color: #174cbb;
+  border-radius: 20px;
+  background: rgba(49, 92, 255, 0.12);
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.insights-card-title {
+  display: block;
+}
+
+.insights-card-title h3 {
+  margin: 7px 0 5px;
+  color: var(--color-heading);
+  font-size: 14px;
+  font-weight: 850;
+  line-height: 1.3;
+  letter-spacing: -0.25px;
+}
+
+.insights-card-title:hover h3 {
+  color: var(--color-primary);
+}
+
+.insights-card-content > p {
+  display: -webkit-box;
+  min-height: 33px;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 10px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.insights-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.insights-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.insights-card-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #334c7a;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.insights-card-meta svg {
+  flex-shrink: 0;
+}
+
+.insights-card-arrow {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--color-primary);
+  border: 1px solid rgba(49, 92, 255, 0.2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  transition: 0.2s ease;
+}
+
+.insights-card-arrow:hover {
+  color: #fff;
+  background: var(--color-primary);
+}
+
+/* ARTICLE SKELETON */
+
+.insights-card-skeleton {
+  padding: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.insights-card-skeleton > div {
+  height: 118px;
+  border-radius: 11px;
+}
+
+.insights-card-skeleton > span {
+  display: block;
+  width: 80%;
+  height: 11px;
+  margin: 14px 4px 9px;
+  border-radius: 5px;
+}
+
+.insights-card-skeleton > span:nth-child(3) {
+  width: 90%;
+}
+
+.insights-card-skeleton > span:last-child {
+  width: 55%;
+}
+
+/* EMPTY STATE */
+
+.insights-empty-state {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  text-align: center;
+}
+
+.insights-empty-state h3 {
+  margin: 12px 0 5px;
+  color: var(--color-heading);
+  font-size: 18px;
+}
+
+.insights-empty-state p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+/* NEWSLETTER */
+
+.insights-newsletter {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr 1.15fr;
+  align-items: center;
+  gap: 17px;
+  margin-top: 17px;
+  padding: 16px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 19px;
+  background:
+    radial-gradient(
+      circle at 85% 100%,
+      rgba(111, 165, 255, 0.15),
+      transparent 32%
+    ),
+    rgba(255, 255, 255, 0.4);
+  box-shadow: 0 7px 20px rgba(34, 65, 125, 0.04);
+}
+
+.insights-newsletter-icon {
+  display: grid;
+  width: 57px;
+  height: 57px;
+  place-items: center;
+  color: var(--color-primary);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 15px;
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.9),
+    rgba(191, 216, 255, 0.6)
+  );
+}
+
+.insights-newsletter-content h2 {
+  margin: 0 0 5px;
+  color: var(--color-heading);
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+}
+
+.insights-newsletter-content p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.insights-newsletter-form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.insights-email-input {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 39px;
+  padding: 0 12px;
+  color: #45618e;
+  border: 1px solid rgba(49, 92, 255, 0.22);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.insights-email-input svg {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.insights-email-input input {
+  width: 100%;
+  min-width: 0;
+  color: var(--color-heading);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.insights-email-input input::placeholder {
+  color: #7384a2;
+}
+
+.insights-newsletter-form button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 0 15px;
+  color: #fff;
+  border: 0;
+  border-radius: 11px;
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-blue);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.insights-newsletter-form button:hover {
+  transform: translateY(-2px);
+}
+
+.insights-newsletter-form button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+  transform: none;
+}
+
+.insights-subscription-message {
+  grid-column: 2 / -1;
+  margin: -5px 0 0;
+  font-size: 11px;
+}
+
+.insights-subscription-message.success {
+  color: #16815d;
+}
+
+.insights-subscription-message.error {
+  color: #c43c4d;
+}
+
+/* TABLET */
+
+@media (max-width: 1100px) {
+  .insights-page {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .insights-category-section {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .insights-category-list {
+    justify-content: flex-start;
+  }
+
+  .insights-newsletter {
+    grid-template-columns: auto 1fr;
+  }
+
+  .insights-newsletter-form {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 800px) {
+  .insights-hero {
+    grid-template-columns: 1fr 0.9fr;
+    padding: 28px 24px;
+  }
+
+  .insights-hero-content h1 {
+    font-size: 37px;
+  }
+
+  .insights-hero-visual {
+    min-height: 220px;
+  }
+
+  .insights-featured-section {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+
+  .insights-articles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .insights-articles-slider .nxc-card-slider__track > * {
+    flex-basis: calc((100% - 12px) / 2);
+    width: calc((100% - 12px) / 2);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .insights-page {
+    padding: 10px 0 25px;
+  }
+
+  .insights-hero {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    min-height: auto;
+    padding: 25px 19px;
+    border-radius: 18px;
+  }
+
+  .insights-hero-content h1 {
+    font-size: 37px;
+    letter-spacing: -1.5px;
+  }
+
+  .insights-hero-content > p {
+    font-size: 12px;
+  }
+
+  .insights-hero-visual {
+    min-height: 225px;
+  }
+
+  .insights-hero-browser {
+    width: 75%;
+  }
+
+  .insights-floating-icon {
+    width: 41px;
+    height: 41px;
+    border-radius: 12px;
+  }
+
+  .insights-featured-section {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 17px;
+  }
+
+  .insights-featured-image {
+    height: 180px;
+  }
+
+  .insights-featured-content {
+    padding: 7px;
+  }
+
+  .insights-featured-content h2 {
+    font-size: 21px;
+  }
+
+  .insights-featured-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .insights-article-meta {
+    gap: 13px;
+  }
+
+  .insights-category-section {
+    gap: 12px;
+    padding: 13px;
+  }
+
+  .insights-category-section h2 {
+    font-size: 19px;
+  }
+
+  .insights-category-list {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .insights-category-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .insights-category {
+    flex: 0 0 auto;
+  }
+
+  .insights-articles-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .insights-articles-slider .nxc-card-slider__track > * {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  .insights-card-image {
+    height: 175px;
+  }
+
+  .insights-card-content > p {
+    min-height: auto;
+  }
+
+  .insights-newsletter {
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .insights-newsletter-icon {
+    width: 47px;
+    height: 47px;
+  }
+
+  .insights-newsletter-content h2 {
+    font-size: 16px;
+  }
+
+  .insights-newsletter-content p {
+    font-size: 10px;
+  }
+
+  .insights-newsletter-form {
+    grid-column: 1 / -1;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .insights-email-input {
+    min-height: 43px;
+  }
+
+  .insights-newsletter-form button {
+    min-height: 42px;
+  }
+
+  .insights-subscription-message {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 380px) {
+  .insights-hero-content h1 {
+    font-size: 33px;
+  }
+
+  .insights-hero-actions {
+    flex-direction: column;
+  }
+
+  .insights-primary-btn,
+  .insights-secondary-btn {
+    width: 100%;
+  }
+
+  .insights-article-meta {
+    gap: 8px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .insights-page *,
+  .insights-page *::before,
+  .insights-page *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+========== FILE: client/src/services/baseApi.ts ==========
+
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+
+export interface PortfolioProject {
+  _id: string;
+  title: string;
+  slug: string;
+  category: string;
+  client?: string;
+  tagline?: string;
+  description?: string;
+  goals?: string[];
+  targetAudience?: string;
+  timeline?: string;
+  budget?: string;
+  technologies?: string[];
+  services?: unknown[];
+  heroImage?: string;
+  processImages?: string[];
+  caseStudy?: string;
+  isPublished: boolean;
+  order?: number;
+}
+
+export interface PortfolioResponse {
+  success: boolean;
+  count: number;
+  total: number;
+  page: number;
+  pages: number;
+  data: PortfolioProject[];
+}
+
+export const baseApi = createApi({
+  reducerPath: "api",
+
+  baseQuery: fetchBaseQuery({
+    baseUrl: import.meta.env.VITE_API_URL || "/api",
+  }),
+
+  tagTypes: ["Insights", "Portfolio", "Services", "Testimonials", "FAQs"],
+
+  endpoints: (builder) => ({
+    getPortfolio: builder.query<PortfolioResponse, void>({
+      query: () => "/portfolio",
+      providesTags: ["Portfolio"],
+    }),
+  }),
+});
+
+export const { useGetPortfolioQuery } = baseApi;
+
+
+========== FILE: server/models/PortfolioProject.js ==========
+
+import mongoose, { Schema } from "mongoose";
+
+const portfolioProjectSchema = new Schema(
+  {
+    title: {
+      type: String,
+      required: [true, "Project title is required"],
+      trim: true,
+      maxlength: [200, "Project title cannot exceed 200 characters"],
+    },
+
+    slug: {
+      type: String,
+      required: [true, "Project slug is required"],
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    category: {
+      type: String,
+      trim: true,
+    },
+
+    client: {
+      type: String,
+      trim: true,
+      maxlength: [200, "Client name cannot exceed 200 characters"],
+    },
+
+    tagline: {
+      type: String,
+      trim: true,
+    },
+
+    // Project description
+    description: {
+      type: String,
+      trim: true,
+    },
+
+    // Project goals
+    goals: {
+      type: [String],
+      default: [],
+    },
+
+    // Target audience
+    targetAudience: {
+      type: String,
+      trim: true,
+    },
+
+    // Timeline
+    timeline: {
+      type: String,
+      trim: true,
+    },
+
+    // Budget
+    budget: {
+      type: String,
+      trim: true,
+    },
+
+    // Technologies used
+    technologies: {
+      type: [String],
+      default: [],
+    },
+
+    // Services involved
+    services: {
+      type: [Schema.Types.ObjectId],
+      ref: "Service",
+      default: [],
+    },
+
+    // Visual/assets
+    heroImage: {
+      type: String, // URL to hero/image
+      default: "",
+    },
+
+    processImages: {
+      type: [String], // Array of image URLs
+      default: [],
+    },
+
+    // Case study
+    caseStudy: {
+      type: String,
+      trim: true,
+    },
+
+    // Status
+    isPublished: {
+      type: Boolean,
+      default: false,
+    },
+
+    order: {
+      type: Number,
+      default: 0,
+    },
+
+    // Metadata
+    metaTitle: {
+      type: String,
+      trim: true,
+      maxlength: [160, "Meta title cannot exceed 160 characters"],
+    },
+
+    metaDescription: {
+      type: String,
+      trim: true,
+      maxlength: [320, "Meta description cannot exceed 320 characters"],
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
+);
+
+// Indexes
+// `slug` already gets an index from `unique: true`, so it is not repeated.
+portfolioProjectSchema.index({ category: 1, isPublished: 1 });
+portfolioProjectSchema.index({ isPublished: 1, createdAt: -1 });
+
+export const PortfolioProject = mongoose.model(
+  "PortfolioProject",
+  portfolioProjectSchema
+);
+export default PortfolioProject;
+
+
+========== FILE: server/controllers/portfolio.controller.js ==========
+
+import PortfolioProject from "../models/PortfolioProject.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {
+  validatePortfolioCreate,
+  validatePortfolioUpdate,
+} from "../validators/content.validator.js";
+import { buildCaseInsensitiveSearch, safeString } from "../utils/query.js";
+import { getPagination, paginationFields } from "../utils/pagination.js";
+
+// @desc    Get all published portfolio projects
+// @route   GET /api/portfolio
+// @access  Public
+export const getPortfolio = asyncHandler(async (req, res) => {
+  // Drafts are admin-only now (see /api/admin/portfolio).
+  const filter = { isPublished: true };
+  const category = safeString(req.query.category);
+
+  if (category) {
+    filter.category = category;
+  }
+
+  const searchConditions = buildCaseInsensitiveSearch(req.query.search, [
+    "title",
+    "tagline",
+    "client",
+  ]);
+
+  if (searchConditions) {
+    filter.$or = searchConditions;
+  }
+
+  const { page, limit, skip } = getPagination(req.query);
+
+  const [projects, total] = await Promise.all([
+    PortfolioProject.find(filter)
+      .sort({ order: 1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select("-__v"),
+    PortfolioProject.countDocuments(filter),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    count: projects.length,
+    ...paginationFields(total, page, limit),
+    data: projects,
+  });
+});
+
+// @desc    Get single published portfolio project
+// @route   GET /api/portfolio/:slug
+// @access  Public
+export const getPortfolioBySlug = asyncHandler(async (req, res) => {
+  const slug = safeString(req.params.slug).toLowerCase();
+  const project = await PortfolioProject.findOne({
+    slug,
+    isPublished: true,
+  })
+    .populate("services", "title slug")
+    .select("-__v");
+
+  if (!project) {
+    res.status(404);
+    throw new Error("Portfolio project not found");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: project,
+  });
+});
+
+// @desc    Create portfolio project (Admin)
+// @route   POST /api/portfolio
+// @access  Private (Admin)
+export const createPortfolio = asyncHandler(async (req, res) => {
+  const payload = validatePortfolioCreate(req.body);
+
+  const projectExists = await PortfolioProject.findOne({ slug: payload.slug });
+
+  if (projectExists) {
+    res.status(409);
+    throw new Error("A portfolio project with that slug already exists");
+  }
+
+  const project = new PortfolioProject({
+    ...payload,
+    isPublished: false, // New projects start as drafts.
+  });
+
+  const savedProject = await project.save();
+
+  res.status(201).json({
+    success: true,
+    data: savedProject,
+    message: "Portfolio project created successfully",
+  });
+});
+
+// @desc    Update portfolio project
+// @route   PATCH /api/portfolio/:id
+// @access  Private (Admin)
+export const updatePortfolio = asyncHandler(async (req, res) => {
+  const payload = validatePortfolioUpdate(req.body);
+
+  const project = await PortfolioProject.findByIdAndUpdate(
+    req.params.id,
+    payload,
+    { new: true, runValidators: true },
+  ).select("-__v");
+
+  if (!project) {
+    res.status(404);
+    throw new Error("Portfolio project not found");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: project,
+    message: "Portfolio project updated successfully",
+  });
+});
+
+// @desc    Publish/unpublish portfolio project
+// @route   PATCH /api/portfolio/:id/publish
+// @access  Private (Admin)
+export const togglePublish = asyncHandler(async (req, res) => {
+  const project = await PortfolioProject.findById(req.params.id);
+
+  if (!project) {
+    res.status(404);
+    throw new Error("Portfolio project not found");
+  }
+
+  project.isPublished = !project.isPublished;
+  await project.save();
+
+  res.status(200).json({
+    success: true,
+    data: { isPublished: project.isPublished },
+    message: `Portfolio project ${project.isPublished ? "published" : "unpublished"} successfully`,
+  });
+});
+
+
+========== FILE: server/routes/portfolio.routes.js ==========
+
+import express from "express";
+import {
+  getPortfolio,
+  getPortfolioBySlug,
+  createPortfolio,
+  updatePortfolio,
+  togglePublish,
+} from "../controllers/portfolio.controller.js";
+import { protect, requirePermission } from "../middleware/auth.middleware.js";
+import { ADMIN_PERMISSIONS } from "../config/admin-permissions.js";
+
+const router = express.Router();
+
+// Public: Get all portfolio projects
+router.route("/").get(getPortfolio);
+
+// Public: Get single portfolio by slug
+router.route("/:slug").get(getPortfolioBySlug);
+
+// Private (Admin): Create portfolio project
+router.route("/").post(protect, requirePermission(ADMIN_PERMISSIONS.contentWrite), createPortfolio);
+
+// Private (Admin): Update portfolio project
+router.route("/:id").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentWrite), updatePortfolio);
+
+// Private (Admin): Toggle publish status
+router.route("/:id/publish").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentPublish), togglePublish);
+
+export default router;
+
+
+========== FILE: server/routes/index.js ==========
+
+/**
+ * API route aggregator.
+ *
+ * Imports all feature-based route modules and mounts them under /api.
+ * Public routes (enquiries, contact, services, portfolio, testimonials,
+ * faqs, privacy-policy) are mounted without auth. Admin routes
+ * (/admin/*) are mounted with auth middleware applied in their respective
+ * route files.
+ *
+ * @type {import("express").Router}
+ */
+import { Router } from "express";
+import mongoose from "mongoose";
+
+import enquiryRoutes from "./enquiry.routes.js";
+import contactRoutes from "./contact.routes.js";
+import serviceRoutes from "./service.routes.js";
+import portfolioRoutes from "./portfolio.routes.js";
+import testimonialRoutes from "./testimonial.routes.js";
+import faqRoutes from "./faq.routes.js";
+import privacyRoutes from "./privacy.routes.js";
+import adminAuthRoutes from "./admin.auth.routes.js";
+import adminDashboardRoutes from "./admin.dashboard.routes.js";
+import adminContentRoutes from "./admin.content.routes.js";
+import adminAccountsRoutes from "./admin.accounts.routes.js";
+import adminInvitationsRoutes from "./admin.invitations.routes.js";
+import adminWorkspaceRoutes from "./admin.workspace.routes.js";
+import adminPrivacyRoutes from "./admin.privacy.routes.js";
+
+const router = Router();
+
+// Health check
+router.get("/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Server is healthy",
+    uptime: Math.floor(process.uptime()),
+    database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    timestamp: new Date(),
+  });
+});
+
+router.use("/enquiries", enquiryRoutes);
+router.use("/contact", contactRoutes);
+router.use("/services", serviceRoutes);
+router.use("/portfolio", portfolioRoutes);
+router.use("/testimonials", testimonialRoutes);
+router.use("/faqs", faqRoutes);
+router.use("/privacy-policy", privacyRoutes);
+router.use("/admin/auth", adminAuthRoutes);
+router.use("/admin/dashboard", adminDashboardRoutes);
+router.use("/admin/accounts", adminAccountsRoutes);
+router.use("/admin/invitations", adminInvitationsRoutes);
+router.use("/admin/workspace", adminWorkspaceRoutes);
+router.use("/admin/privacy-policy", adminPrivacyRoutes);
+router.use("/admin", adminContentRoutes);
+
+export default router;
+
+
+========== FILE: admin/src/api.js ==========
+
+import apiClient from "./lib/apiClient";
+
+function errorMessage(error, fallback) {
+  return (
+    error.response?.data?.message ||
+    error.response?.data?.error ||
+    error.message ||
+    fallback
+  );
+}
+
+async function request(promise, fallback) {
+  try {
+    const response = await promise;
+    return response.data;
+  } catch (error) {
+    const normalized = new AdminApiError(errorMessage(error, fallback), error.response?.status, error);
+    normalized.code = error.response?.data?.code || error.code;
+    throw normalized;
+  }
+}
+
+export class AdminApiError extends Error {
+  constructor(message, status, cause) {
+    super(message, { cause });
+    this.name = "AdminApiError";
+    this.status = status;
+    this.retryable = !status || status >= 500;
+  }
+}
+
+// Drops empty query values so URLs stay clean.
+function query(params = {}) {
+  const clean = {};
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      clean[key] = value;
+    }
+  }
+
+  return clean;
+}
+
+export const adminApi = {
+  login: (credentials) =>
+    request(
+      apiClient.post("/api/admin/auth/login", credentials),
+      "Unable to sign in.",
+    ),
+
+  forgotPasswordRequest: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/forgot-password/request", payload),
+      "Unable to send reset code.",
+    ),
+
+  forgotPasswordReset: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/forgot-password/reset", payload),
+      "Unable to reset password.",
+    ),
+
+  validateInvitation: (payload) =>
+    request(apiClient.post("/api/admin/auth/invitation/validate", payload), "Unable to validate the invitation token."),
+
+  sendSignupOtp: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/signup-otp", payload),
+      "Unable to send the verification code.",
+    ),
+
+  register: (payload) =>
+    request(
+      apiClient.post("/api/admin/auth/register", payload),
+      "Unable to create the account.",
+    ),
+
+  me: () =>
+    request(apiClient.get("/api/admin/auth/me"), "Unable to load the admin profile."),
+
+  logout: () =>
+    request(apiClient.post("/api/admin/auth/logout"), "Unable to sign out."),
+
+  accounts: () =>
+    request(apiClient.get("/api/admin/accounts"), "Unable to load admin accounts."),
+
+  updateAccount: (id, payload) =>
+    request(
+      apiClient.patch(`/api/admin/accounts/${id}`, payload),
+      "Unable to update the admin account.",
+    ),
+
+  invitations: () =>
+    request(apiClient.get("/api/admin/invitations"), "Unable to load admin invitations."),
+
+  createInvitation: (payload) =>
+    request(apiClient.post("/api/admin/invitations", payload), "Unable to create the invitation."),
+
+  resendInvitation: (id) =>
+    request(apiClient.post(`/api/admin/invitations/${id}/resend`), "Unable to resend the invitation."),
+
+  revokeInvitation: (id) =>
+    request(apiClient.delete(`/api/admin/invitations/${id}`), "Unable to revoke the invitation."),
+
+  revokeAccount: (id) =>
+    request(apiClient.delete(`/api/admin/accounts/${id}`), "Unable to revoke the admin account."),
+
+  stats: () =>
+    request(
+      apiClient.get("/api/admin/dashboard/stats"),
+      "Unable to load dashboard stats.",
+    ),
+
+  // Persistent workspace records -----------------------------------------
+  clients: (params) => request(apiClient.get("/api/admin/workspace/clients", { params: query(params) }), "Unable to load clients."),
+  client: (id) => request(apiClient.get(`/api/admin/workspace/clients/${id}`), "Unable to load this client."),
+  createClient: (payload) => request(apiClient.post("/api/admin/workspace/clients", payload), "Unable to create client."),
+  updateClient: (id, payload) => request(apiClient.patch(`/api/admin/workspace/clients/${id}`, payload), "Unable to update client."),
+  deleteClient: (id) => request(apiClient.delete(`/api/admin/workspace/clients/${id}`), "Unable to delete client."),
+  projects: (params) => request(apiClient.get("/api/admin/workspace/projects", { params: query(params) }), "Unable to load projects."),
+  project: (id) => request(apiClient.get(`/api/admin/workspace/projects/${id}`), "Unable to load this project."),
+  createProject: (payload) => request(apiClient.post("/api/admin/workspace/projects", payload), "Unable to create project."),
+  updateProject: (id, payload) => request(apiClient.patch(`/api/admin/workspace/projects/${id}`, payload), "Unable to update project."),
+  archiveProject: (id) => request(apiClient.delete(`/api/admin/workspace/projects/${id}`), "Unable to archive project."),
+  team: (params) => request(apiClient.get("/api/admin/workspace/team", { params: query(params) }), "Unable to load team."),
+  teamMember: (id) => request(apiClient.get(`/api/admin/workspace/team/${id}`), "Unable to load this team member."),
+  createTeamMember: (payload) => request(apiClient.post("/api/admin/workspace/team", payload), "Unable to create team member."),
+  updateTeamMember: (id, payload) => request(apiClient.patch(`/api/admin/workspace/team/${id}`, payload), "Unable to update team member."),
+  deleteTeamMember: (id) => request(apiClient.delete(`/api/admin/workspace/team/${id}`), "Unable to delete team member."),
+  activity: (params) => request(apiClient.get("/api/admin/workspace/activity", { params: query(params) }), "Unable to load admin activity."),
+  convertWonEnquiryToClient: (enquiryId, payload = {}) => request(apiClient.post(`/api/admin/workspace/enquiries/${enquiryId}/convert-client`, payload), "Unable to convert enquiry to client."),
+  exportWorkspaceCsv: async (type, params) => {
+    try {
+      return await apiClient.get(`/api/admin/workspace/${type}/export.csv`, { params: query(params), responseType: "blob" });
+    } catch (error) {
+      let message = errorMessage(error, "Unable to export records.");
+      if (error.response?.data instanceof Blob) {
+        try {
+          const payload = JSON.parse(await error.response.data.text());
+          message = payload.message || payload.error || message;
+        } catch {
+          // Keep Axios's fallback when the error response is not JSON.
+        }
+      }
+      throw new AdminApiError(message, error.response?.status, error);
+    }
+  },
+
+  // Enquiries -------------------------------------------------------------
+  enquiries: (params) =>
+    request(
+      apiClient.get("/api/enquiries", { params: query(params) }),
+      "Unable to load enquiries.",
+    ),
+
+  enquiry: (id) =>
+    request(
+      apiClient.get(`/api/enquiries/${id}`),
+      "Unable to load this enquiry.",
+    ),
+
+  updateEnquiryStatus: (id, status) =>
+    request(
+      apiClient.patch(`/api/enquiries/${id}/status`, { status }),
+      "Unable to update the enquiry status.",
+    ),
+
+  addEnquiryNotes: (id, notes) =>
+    request(
+      apiClient.patch(`/api/enquiries/${id}/notes`, { notes }),
+      "Unable to save the enquiry notes.",
+    ),
+
+  // Contacts --------------------------------------------------------------
+  contacts: (params) =>
+    request(
+      apiClient.get("/api/contact", { params: query(params) }),
+      "Unable to load contact messages.",
+    ),
+
+  updateContactStatus: (id, status) =>
+    request(
+      apiClient.patch(`/api/contact/${id}/status`, { status }),
+      "Unable to update the contact status.",
+    ),
+
+  // Portfolio -------------------------------------------------------------
+  portfolio: (params) =>
+    request(
+      apiClient.get("/api/admin/portfolio", { params: query(params) }),
+      "Unable to load portfolio projects.",
+    ),
+
+  createPortfolio: (payload) =>
+    request(apiClient.post("/api/portfolio", payload), "Unable to create the project."),
+
+  updatePortfolio: (id, payload) =>
+    request(
+      apiClient.patch(`/api/portfolio/${id}`, payload),
+      "Unable to update the project.",
+    ),
+
+  togglePortfolioPublish: (id) =>
+    request(
+      apiClient.patch(`/api/portfolio/${id}/publish`),
+      "Unable to change the publish state.",
+    ),
+
+  // Testimonials ----------------------------------------------------------
+  testimonials: (params) =>
+    request(
+      apiClient.get("/api/admin/testimonials", { params: query(params) }),
+      "Unable to load testimonials.",
+    ),
+
+  createTestimonial: (payload) =>
+    request(
+      apiClient.post("/api/testimonials", payload),
+      "Unable to create the testimonial.",
+    ),
+
+  updateTestimonial: (id, payload) =>
+    request(
+      apiClient.patch(`/api/testimonials/${id}`, payload),
+      "Unable to update the testimonial.",
+    ),
+
+  toggleTestimonialPublish: (id) =>
+    request(
+      apiClient.patch(`/api/testimonials/${id}/publish`),
+      "Unable to change the publish state.",
+    ),
+
+  deleteTestimonial: (id) =>
+    request(
+      apiClient.delete(`/api/testimonials/${id}`),
+      "Unable to delete the testimonial.",
+    ),
+
+  // FAQs ------------------------------------------------------------------
+  faqs: (params) =>
+    request(
+      apiClient.get("/api/admin/faqs", { params: query(params) }),
+      "Unable to load FAQs.",
+    ),
+
+  createFAQ: (payload) =>
+    request(apiClient.post("/api/faqs", payload), "Unable to create the FAQ."),
+
+  updateFAQ: (id, payload) =>
+    request(apiClient.patch(`/api/faqs/${id}`, payload), "Unable to update the FAQ."),
+
+  toggleFAQ: (id) =>
+    request(apiClient.patch(`/api/faqs/${id}/toggle`), "Unable to change the FAQ state."),
+
+  deleteFAQ: (id) =>
+    request(apiClient.delete(`/api/faqs/${id}`), "Unable to delete the FAQ."),
+
+  // Services --------------------------------------------------------------
+  services: (params) =>
+    request(
+      apiClient.get("/api/admin/services", { params: query(params) }),
+      "Unable to load services.",
+    ),
+
+  // Legal pages -----------------------------------------------------------
+  privacyPolicy: () =>
+    request(
+      apiClient.get("/api/admin/privacy-policy"),
+      "Unable to load the privacy policy.",
+    ),
+
+  updatePrivacyPolicy: (payload) =>
+    request(
+      apiClient.put("/api/admin/privacy-policy", payload),
+      "Unable to save the privacy policy.",
+    ),
+};
+
+export default adminApi;
+
+
+========== FILE: admin/src/App.jsx ==========
+
+// Route map for the standalone NexCraft studio console.
+import { lazy, Suspense } from "react";
+import {
+  createBrowserRouter,
+  Navigate,
+  RouterProvider,
+} from "react-router-dom";
+
+import RequireAdmin from "./RequireAdmin";
+import RequirePermission from "./RequirePermission";
+import RouteLoading from "./components/RouteLoading";
+import AdminLayout from "./layout/AdminLayout";
+import { ADMIN_PERMISSION } from "./permissions";
+
+const AdminLoginPage = lazy(() => import("./pages/AdminLoginPage"));
+const OverviewPage = lazy(() => import("./pages/OverviewPage"));
+const EnquiriesPage = lazy(() => import("./pages/AdminEnquiriesPage"));
+const EnquiryDetailPage = lazy(() => import("./pages/EnquiryDetailPage"));
+const ContactsPage = lazy(() => import("./pages/AdminContactsPage"));
+const ProjectsPage = lazy(() => import("./pages/ProjectsPage"));
+const ProjectDetailPage = lazy(() => import("./pages/ProjectDetailPage"));
+const ClientsPage = lazy(() => import("./pages/ClientsPage"));
+const ClientDetailPage = lazy(() => import("./pages/ClientDetailPage"));
+const TeamPage = lazy(() => import("./pages/TeamPage"));
+const ServicesPage = lazy(() => import("./pages/ServicesPage"));
+const PortfolioPage = lazy(() => import("./pages/AdminPortfolioPage"));
+const TestimonialsPage = lazy(() => import("./pages/AdminTestimonialsPage"));
+const FaqsPage = lazy(() => import("./pages/AdminFaqsPage"));
+const PrivacyPolicyPage = lazy(() => import("./pages/PrivacyPolicyPage"));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const AuditPage = lazy(() => import("./pages/AuditPage"));
+const AuditDetailPage = lazy(() => import("./pages/AuditDetailPage"));
+const EstimatorPage = lazy(() => import("./pages/EstimatorPage"));
+const PortalPage = lazy(() => import("./pages/PortalPage"));
+const BriefAssistantPage = lazy(() => import("./pages/BriefAssistantPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const ActivityPage = lazy(() => import("./pages/ActivityPage"));
+
+function Lazy({ children }) {
+  return <Suspense fallback={<RouteLoading />}>{children}</Suspense>;
+}
+
+// Route-level UI guard mirrors the server permission required by the page.
+// The server remains authoritative for every request.
+function allowed(permission, element) {
+  return (
+    <RequirePermission permission={permission}>
+      <Lazy>{element}</Lazy>
+    </RequirePermission>
+  );
+}
+
+function route(path, element, title, description, permission) {
+  return {
+    path,
+    element: permission ? allowed(permission, element) : <Lazy>{element}</Lazy>,
+    handle: {
+      title: `${title} | NexCraft Console`,
+      description,
+    },
+  };
+}
+
+const router = createBrowserRouter([
+  {
+    path: "/login",
+    element: (
+      <Lazy>
+        <AdminLoginPage />
+      </Lazy>
+    ),
+    handle: {
+      title: "Sign In | NexCraft Studio Console",
+      description: "Sign in to the NexCraft studio console.",
+    },
+  },
+  {
+    path: "/",
+    element: (
+      <RequireAdmin>
+        <AdminLayout />
+      </RequireAdmin>
+    ),
+    children: [
+      {
+        index: true,
+        element: allowed(ADMIN_PERMISSION.dashboardRead, <OverviewPage />),
+        handle: {
+          title: "Overview | NexCraft Console",
+          description: "Executive overview of studio operations.",
+        },
+      },
+      route("enquiries", <EnquiriesPage />, "Enquiries", "Review and manage project enquiries.", ADMIN_PERMISSION.enquiriesRead),
+      route("enquiries/:id", <EnquiryDetailPage />, "Enquiry detail", "Enquiry brief and CRM workspace.", ADMIN_PERMISSION.enquiriesRead),
+      route("contacts", <ContactsPage />, "Contact messages", "Messages from the public contact form.", ADMIN_PERMISSION.contactsRead),
+      route("projects", <ProjectsPage />, "Projects", "Manage delivery projects and workflow.", ADMIN_PERMISSION.projectsRead),
+      route("projects/:id", <ProjectDetailPage />, "Project workspace", "Project milestones, tasks and activity.", ADMIN_PERMISSION.projectsRead),
+      route("clients", <ClientsPage />, "Clients", "Client directory and relationship history.", ADMIN_PERMISSION.clientsRead),
+      route("clients/:id", <ClientDetailPage />, "Client profile", "Client profile and project history.", ADMIN_PERMISSION.clientsRead),
+      route("team", <TeamPage />, "Team", "Team workload and assignments.", ADMIN_PERMISSION.teamRead),
+      route("services", <ServicesPage />, "Services", "Manage website service content.", ADMIN_PERMISSION.contentRead),
+      route("portfolio", <PortfolioPage />, "Portfolio", "Draft, review and publish case studies.", ADMIN_PERMISSION.contentRead),
+      route("testimonials", <TestimonialsPage />, "Testimonials", "Manage client feedback and consent.", ADMIN_PERMISSION.contentRead),
+      route("faqs", <FaqsPage />, "FAQs", "Manage the public FAQ page.", ADMIN_PERMISSION.contentRead),
+      route("privacy-policy", <PrivacyPolicyPage />, "Privacy Policy", "Edit the public privacy policy page.", ADMIN_PERMISSION.contentRead),
+      route("analytics", <AnalyticsPage />, "Analytics", "Traffic, conversion and pipeline performance.", ADMIN_PERMISSION.dashboardRead),
+      route("audit", <AuditPage />, "Website audit", "Performance and search audit reports.", ADMIN_PERMISSION.dashboardRead),
+      route("audit/:id", <AuditDetailPage />, "Audit report", "Website audit results and history.", ADMIN_PERMISSION.dashboardRead),
+      route("estimator", <EstimatorPage />, "Project estimator", "Guided project scoping and complexity review.", ADMIN_PERMISSION.clientsRead),
+      route("portal", <PortalPage />, "Client portal preview", "Preview the future client-facing project portal.", ADMIN_PERMISSION.projectsRead),
+      route("brief-assistant", <BriefAssistantPage />, "AI brief assistant", "Structure a project brief for human review.", ADMIN_PERMISSION.dashboardRead),
+      route("activity", <ActivityPage />, "Activity log", "Admin activity across workspace clients, projects and team.", ADMIN_PERMISSION.activityRead),
+      route("settings", <SettingsPage />, "Settings", "Profile, preferences, roles and website configuration."),
+    ],
+  },
+  {
+    path: "*",
+    element: <Navigate to="/" replace />,
+  },
+]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
+}
+
+
+========== FILE: admin/src/navigation.js ==========
+
+// Grouped module map for the standalone admin console.
+import {
+  Activity,
+  BarChart3,
+  Briefcase,
+  Calculator,
+  FolderKanban,
+  GaugeCircle,
+  HelpCircle,
+  Image,
+  ShieldCheck,
+  Inbox,
+  LayoutDashboard,
+  MessageSquareQuote,
+  MonitorSmartphone,
+  Settings,
+  Sparkles,
+  Users,
+  UsersRound,
+} from "lucide-react";
+import { ADMIN_PERMISSION, hasPermission } from "./permissions";
+
+export const navGroups = [
+  {
+    label: "Workspace",
+    items: [
+      {
+        label: "Overview",
+        to: "/",
+        end: true,
+        icon: LayoutDashboard,
+        requiredPermission: ADMIN_PERMISSION.dashboardRead,
+      },
+    ],
+  },
+  {
+    label: "Revenue",
+    items: [
+      {
+        label: "Enquiries",
+        to: "/enquiries",
+        icon: Inbox,
+        badgeKey: "enquiries",
+        requiredPermission: ADMIN_PERMISSION.enquiriesRead,
+      },
+      { label: "Clients", to: "/clients", icon: Users, requiredPermission: ADMIN_PERMISSION.clientsRead },
+      { label: "Estimator", to: "/estimator", icon: Calculator, requiredPermission: ADMIN_PERMISSION.clientsRead },
+    ],
+  },
+  {
+    label: "Delivery",
+    items: [
+      { label: "Projects", to: "/projects", icon: FolderKanban, requiredPermission: ADMIN_PERMISSION.projectsRead },
+      { label: "Team", to: "/team", icon: UsersRound, requiredPermission: ADMIN_PERMISSION.teamRead },
+      { label: "Client portal", to: "/portal", icon: MonitorSmartphone, requiredPermission: ADMIN_PERMISSION.projectsRead },
+    ],
+  },
+  {
+    label: "Content",
+    items: [
+      { label: "Services", to: "/services", icon: Briefcase, requiredPermission: ADMIN_PERMISSION.contentRead },
+      { label: "Portfolio", to: "/portfolio", icon: Image, requiredPermission: ADMIN_PERMISSION.contentRead },
+      { label: "Testimonials", to: "/testimonials", icon: MessageSquareQuote, requiredPermission: ADMIN_PERMISSION.contentRead },
+      { label: "FAQs", to: "/faqs", icon: HelpCircle, requiredPermission: ADMIN_PERMISSION.contentRead },
+      { label: "Privacy Policy", to: "/privacy-policy", icon: ShieldCheck, requiredPermission: ADMIN_PERMISSION.contentRead },
+    ],
+  },
+  {
+    label: "Growth",
+    items: [
+      { label: "Analytics", to: "/analytics", icon: BarChart3, requiredPermission: ADMIN_PERMISSION.dashboardRead },
+      { label: "Website audit", to: "/audit", icon: GaugeCircle, requiredPermission: ADMIN_PERMISSION.dashboardRead },
+      { label: "AI brief assistant", to: "/brief-assistant", icon: Sparkles, requiredPermission: ADMIN_PERMISSION.dashboardRead },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      {
+        label: "Activity log",
+        to: "/activity",
+        icon: Activity,
+        requiredPermission: ADMIN_PERMISSION.activityRead,
+      },
+      // Settings contains self-service profile, appearance, notifications and
+      // authentication-phone controls, so it stays available to every active admin.
+      { label: "Settings", to: "/settings", icon: Settings },
+    ],
+  },
+];
+
+export const flatNav = navGroups.flatMap((group) =>
+  group.items.map((item) => ({ ...item, group: group.label })),
+);
+
+export function firstPermittedPath(account) {
+  const match = flatNav.find(
+    (item) => item.requiredPermission && hasPermission(account, item.requiredPermission),
+  );
+  if (match) return match.to;
+  return "/settings";
+}
+
+export const routeLabels = {
+  "": "Overview",
+  enquiries: "Enquiries",
+  contacts: "Contact messages",
+  projects: "Projects",
+  clients: "Clients",
+  team: "Team",
+  services: "Services",
+  portfolio: "Portfolio",
+  testimonials: "Testimonials",
+  faqs: "FAQs",
+  "privacy-policy": "Privacy Policy",
+  analytics: "Analytics",
+  audit: "Website audit",
+  estimator: "Project estimator",
+  portal: "Client portal",
+  "brief-assistant": "AI brief assistant",
+  activity: "Activity log",
+  settings: "Settings",
+  login: "Sign in",
+};
+
+export function breadcrumbsFor(pathname) {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length === 0) return [{ label: "Overview", to: "/" }];
+
+  const crumbs = [];
+  let path = "";
+
+  segments.forEach((segment, index) => {
+    path += `/${segment}`;
+    const isId = /^[a-z]+_|^[0-9a-f]{24}$/i.test(segment) && index > 0;
+    crumbs.push({
+      label: isId
+        ? "Detail"
+        : routeLabels[segment] ||
+          segment.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      to: path,
+    });
+  });
+
+  return crumbs;
+}
+
+
+========== FILE: admin/src/permissions.js ==========
+
+export const ADMIN_PERMISSION = Object.freeze({
+  dashboardRead: "dashboard:read",
+  enquiriesRead: "enquiries:read",
+  enquiriesUpdate: "enquiries:update",
+  contactsRead: "contacts:read",
+  contactsUpdate: "contacts:update",
+  contentRead: "content:read",
+  contentWrite: "content:write",
+  contentPublish: "content:publish",
+  contentDelete: "content:delete",
+  accountsManage: "accounts:manage",
+  settingsManage: "settings:manage",
+  clientsRead: "clients:read",
+  clientsWrite: "clients:write",
+  projectsRead: "projects:read",
+  projectsWrite: "projects:write",
+  teamRead: "team:read",
+  teamWrite: "team:write",
+  activityRead: "activity:read",
+});
+
+// Operational permissions that an owner may assign to a TEAM_MEMBER.
+// Account management, global settings, publishing/deleting content and the
+// audit log stay owner-only on the server and are intentionally excluded here.
+export const TEAM_MEMBER_ASSIGNABLE_PERMISSIONS = Object.freeze([
+  ADMIN_PERMISSION.dashboardRead,
+  ADMIN_PERMISSION.enquiriesRead,
+  ADMIN_PERMISSION.enquiriesUpdate,
+  ADMIN_PERMISSION.contactsRead,
+  ADMIN_PERMISSION.contactsUpdate,
+  ADMIN_PERMISSION.contentRead,
+  ADMIN_PERMISSION.contentWrite,
+  ADMIN_PERMISSION.clientsRead,
+  ADMIN_PERMISSION.clientsWrite,
+  ADMIN_PERMISSION.projectsRead,
+  ADMIN_PERMISSION.projectsWrite,
+  ADMIN_PERMISSION.teamRead,
+  ADMIN_PERMISSION.teamWrite,
+]);
+
+const permissionsByRole = {
+  admin: new Set([
+    ADMIN_PERMISSION.dashboardRead,
+    ADMIN_PERMISSION.enquiriesRead,
+    ADMIN_PERMISSION.enquiriesUpdate,
+    ADMIN_PERMISSION.contactsRead,
+    ADMIN_PERMISSION.contactsUpdate,
+    ADMIN_PERMISSION.clientsRead,
+    ADMIN_PERMISSION.clientsWrite,
+    ADMIN_PERMISSION.projectsRead,
+    ADMIN_PERMISSION.projectsWrite,
+    ADMIN_PERMISSION.teamRead,
+    ADMIN_PERMISSION.teamWrite,
+    ADMIN_PERMISSION.contentRead,
+    ADMIN_PERMISSION.contentWrite,
+  ]),
+  superadmin: new Set(Object.values(ADMIN_PERMISSION)),
+  team_member: new Set(TEAM_MEMBER_ASSIGNABLE_PERMISSIONS),
+};
+
+export function hasPermission(account, permission) {
+  if (!account || (account.status && account.status !== "active")) return false;
+  if (account.role === "superadmin") return true;
+  if (account.role === "admin") {
+    return permissionsByRole.admin.has(permission);
+  }
+  if (account.role === "team_member") {
+    return (
+      permissionsByRole.team_member.has(permission) &&
+      Array.isArray(account.permissions) &&
+      account.permissions.includes(permission)
+    );
+  }
+  return false;
+}
+
+
+========== FILE: admin/src/lib/apiClient.js ==========
+
+import axios from "axios";
+import { shouldClearAdminSession } from "./sessionPolicy";
+import { API_BASE_URL } from "../config/urls";
+
+// Single axios instance for the admin console.
+// API base URL is read from the centralized config (src/config/urls.js).
+export { API_BASE_URL };
+
+export const TOKEN_KEY = "nexcraft_admin_token";
+export const USER_KEY = "nexcraft_admin_user";
+
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+// Public auth endpoints must remain usable without an existing admin token.
+const PUBLIC_AUTH_PATHS = Object.freeze([
+  "/api/admin/auth/login",
+  "/api/admin/auth/forgot-password/request",
+  "/api/admin/auth/forgot-password/reset",
+  "/api/admin/auth/invitation/validate",
+  "/api/admin/auth/signup-otp",
+  "/api/admin/auth/register",
+]);
+
+function isPublicAuthRequest(url = "") {
+  const path = String(url).split("?")[0];
+  return PUBLIC_AUTH_PATHS.some(
+    (publicPath) => path === publicPath || path.endsWith(publicPath),
+  );
+}
+
+apiClient.interceptors.request.use((config) => {
+  const hasExplicitAuthorization =
+    typeof config.headers?.get === "function"
+      ? Boolean(config.headers.get("Authorization"))
+      : Boolean(config.headers?.Authorization);
+
+  if (!hasExplicitAuthorization && !isPublicAuthRequest(config.url)) {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (shouldClearAdminSession(error.response?.status)) {
+      const hadSession = Boolean(localStorage.getItem(TOKEN_KEY));
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+
+      if (hadSession && !error.config?.url?.endsWith("/admin/auth/login")) {
+        window.dispatchEvent(new Event("nexcraft:unauthorized"));
+      }
+    }
+    return Promise.reject(error);
+  },
+);
+
+export default apiClient;
+
+
+========== FILE: admin/src/pages/AdminPortfolioPage.jsx ==========
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Download,
+  Eye,
+  FilterX,
+  Image as ImageIcon,
+  Pencil,
+  Plus,
+  Search,
+} from "lucide-react";
+
+import { adminApi } from "../api";
+import useAdminData from "../hooks/useAdminData";
+import useAdminMutation from "../hooks/useAdminMutation";
+import useDebouncedValue from "../hooks/useDebouncedValue";
+import {
+  AdminPagination,
+  AdminState,
+  Button,
+  Drawer,
+  EmptyState,
+  Field,
+  Kpi,
+  Modal,
+  Notice,
+  PageHeader,
+  Panel,
+  StatusPill,
+} from "../components";
+import { initials } from "../constants";
+import { formatDate } from "../format";
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
+
+const PAGE_SIZE = 10;
+
+const EMPTY_FORM = {
+  title: "",
+  slug: "",
+  category: "",
+  client: "",
+  order: 0,
+  tagline: "",
+  description: "",
+  targetAudience: "",
+  timeline: "",
+  budget: "",
+  caseStudy: "",
+  heroImage: "",
+  technologies: "",
+  goals: "",
+};
+
+const STATE_CHIPS = [
+  { id: "", label: "All projects" },
+  { id: "published", label: "Published" },
+  { id: "draft", label: "Drafts" },
+];
+
+function splitList(value) {
+  return String(value || "")
+    .split(/[\n,]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function joinList(value) {
+  return Array.isArray(value) ? value.join(", ") : value || "";
+}
+
+function seedForm(initial) {
+  const form = { ...EMPTY_FORM };
+  if (!initial) return form;
+
+  Object.keys(EMPTY_FORM).forEach((key) => {
+    if (key === "technologies" || key === "goals") {
+      form[key] = joinList(initial[key]);
+    } else if (initial[key] !== undefined && initial[key] !== null) {
+      form[key] = initial[key];
+    }
+  });
+  return form;
+}
+
+function PortfolioForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
+  const [form, setForm] = useState(() => seedForm(initial));
+
+  function update(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      [name]: name === "order" ? Number(value) || 0 : value,
+    }));
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    const payload = {
+      title: form.title.trim(),
+      category: form.category.trim(),
+      client: form.client.trim(),
+      order: Number(form.order) || 0,
+      tagline: form.tagline.trim(),
+      description: form.description.trim(),
+      targetAudience: form.targetAudience.trim(),
+      timeline: form.timeline.trim(),
+      budget: form.budget.trim(),
+      caseStudy: form.caseStudy.trim(),
+      heroImage: form.heroImage.trim(),
+      technologies: splitList(form.technologies),
+      goals: splitList(form.goals),
+    };
+
+    if (form.slug.trim()) payload.slug = form.slug.trim();
+    onSubmit(payload);
+  }
+
+  return (
+    <form id="portfolio-form" className="stack" onSubmit={submit}>
+      <div className="form-section">
+        <div className="form-section-head">
+          <h3>Project identity</h3>
+          <p>Shown on the public portfolio</p>
+        </div>
+        <div className="form-grid">
+          <Field label="Title" required className="field--full">
+            <input name="title" value={form.title} onChange={update} required maxLength={200} />
+          </Field>
+          <Field label="Slug" hint="Leave blank to derive it from the title.">
+            <input name="slug" value={form.slug} onChange={update} maxLength={200} placeholder="auto-from-title" />
+          </Field>
+          <Field label="Display order">
+            <input name="order" type="number" min="0" value={form.order} onChange={update} />
+          </Field>
+          <Field label="Category">
+            <input name="category" value={form.category} onChange={update} maxLength={100} />
+          </Field>
+          <Field label="Client">
+            <input name="client" value={form.client} onChange={update} maxLength={200} />
+          </Field>
+          <Field label="Tagline" className="field--full">
+            <input name="tagline" value={form.tagline} onChange={update} maxLength={300} />
+          </Field>
+        </div>
+      </div>
+
+      <div className="form-section">
+        <div className="form-section-head">
+          <h3>The story</h3>
+          <p>Description, audience and commercial context</p>
+        </div>
+        <div className="form-grid">
+          <Field label="Description" className="field--full">
+            <textarea name="description" rows={4} value={form.description} onChange={update} maxLength={5000} />
+          </Field>
+          <Field label="Target audience" className="field--full">
+            <input name="targetAudience" value={form.targetAudience} onChange={update} maxLength={300} />
+          </Field>
+          <Field label="Timeline">
+            <input name="timeline" value={form.timeline} onChange={update} maxLength={100} placeholder="e.g. 6 weeks" />
+          </Field>
+          <Field label="Budget band">
+            <input name="budget" value={form.budget} onChange={update} maxLength={100} placeholder="Text reference only" />
+          </Field>
+          <Field label="Case study" className="field--full" hint="Long-form story for the project page.">
+            <textarea name="caseStudy" rows={6} value={form.caseStudy} onChange={update} maxLength={20000} />
+          </Field>
+        </div>
+      </div>
+
+      <div className="form-section">
+        <div className="form-section-head">
+          <h3>Media and tags</h3>
+          <p>Optional visual and technical detail</p>
+        </div>
+        <div className="form-grid">
+          <Field label="Hero image URL" className="field--full">
+            <input name="heroImage" value={form.heroImage} onChange={update} maxLength={500} placeholder="https://" />
+          </Field>
+          <Field label="Technologies" className="field--full" hint="Comma separated.">
+            <input name="technologies" value={form.technologies} onChange={update} maxLength={1200} />
+          </Field>
+          <Field label="Goals" className="field--full" hint="Comma or newline separated.">
+            <textarea name="goals" rows={3} value={form.goals} onChange={update} maxLength={2000} />
+          </Field>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function PortfolioPreview({ project }) {
+  if (!project) return null;
+  return (
+    <div className="case-preview">
+      <div className="case-cover">
+        {project.heroImage ? (
+          <img src={project.heroImage} alt="" />
+        ) : (
+          <div>
+            <span>{project.category || "PORTFOLIO STORY"}</span>
+            <h3>{project.title}</h3>
+          </div>
+        )}
+      </div>
+      <div className="case-body">
+        {project.tagline && <p>{project.tagline}</p>}
+        {project.description && (
+          <>
+            <h4>Overview</h4>
+            <p>{project.description}</p>
+          </>
+        )}
+        {project.caseStudy && (
+          <>
+            <h4>Case study</h4>
+            <p>{project.caseStudy}</p>
+          </>
+        )}
+        {project.targetAudience && (
+          <>
+            <h4>Audience</h4>
+            <p>{project.targetAudience}</p>
+          </>
+        )}
+        {(project.technologies || []).length > 0 && (
+          <>
+            <h4>Technologies</h4>
+            <div className="case-meta">
+              {project.technologies.map((tech) => (
+                <span className="tag" key={tech}>{tech}</span>
+              ))}
+            </div>
+          </>
+        )}
+        {(project.goals || []).length > 0 && (
+          <>
+            <h4>Goals</h4>
+            <ul className="check-list">
+              {project.goals.map((goal) => (
+                <li key={goal}>{goal}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="case-meta">
+          {project.client && <span className="tag">Client Â· {project.client}</span>}
+          {project.timeline && <span className="tag">Timeline Â· {project.timeline}</span>}
+          {project.budget && <span className="tag">Budget Â· {project.budget}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminPortfolioPage() {
+  const canPublish = hasPermission(getAdminUser(), ADMIN_PERMISSION.contentPublish);
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState("");
+  const [sort, setSort] = useState("updated");
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [previewing, setPreviewing] = useState(null);
+  const [notice, setNotice] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 350);
+  const mutation = useAdminMutation();
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, state]);
+
+  const loader = useCallback(
+    () =>
+      adminApi.portfolio({
+        page,
+        limit: PAGE_SIZE,
+        state,
+        search: debouncedSearch,
+      }),
+    [page, state, debouncedSearch],
+  );
+
+  const { data, loading, refreshing, error, reload } = useAdminData(loader);
+  const projects = data?.data || [];
+
+  const sorted = useMemo(() => {
+    const rows = [...projects];
+    rows.sort((a, b) => {
+      if (sort === "title") return (a.title || "").localeCompare(b.title || "");
+      if (sort === "order") return (a.order || 0) - (b.order || 0);
+      return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
+    });
+    return rows;
+  }, [projects, sort]);
+
+  const publishedHere = projects.filter((project) => project.isPublished).length;
+  const filtered = Boolean(debouncedSearch || state);
+
+  async function handleCreate(payload) {
+    const result = await mutation.run(() => adminApi.createPortfolio(payload), {
+      successMessage: "Project created as a draft.",
+    });
+    if (result.ok) {
+      setCreating(false);
+      setNotice("Portfolio draft created.");
+      await reload();
+    }
+  }
+
+  async function handleUpdate(payload) {
+    if (!editing) return;
+    const result = await mutation.run(
+      () => adminApi.updatePortfolio(editing._id, payload),
+      { successMessage: "Project updated." },
+    );
+    if (result.ok) {
+      setEditing(null);
+      setNotice("Portfolio project updated.");
+      await reload();
+    }
+  }
+
+  async function handleToggle(project) {
+    const result = await mutation.run(
+      () => adminApi.togglePortfolioPublish(project._id),
+      { successMessage: project.isPublished ? "Project unpublished." : "Project published." },
+    );
+    if (result.ok) {
+      setNotice(project.isPublished ? "Project unpublished." : "Project published.");
+      await reload();
+    }
+  }
+
+  function startEditing(project) {
+    setCreating(false);
+    setPreviewing(null);
+    mutation.reset();
+    setEditing(project);
+  }
+
+  return (
+    <AdminState loading={loading} error={error} onRetry={reload}>
+      <PageHeader
+        eyebrow="CONTENT"
+        title="Portfolio stories, carefully told."
+        description="Draft, edit and publish the case studies that represent the studio. Publishing here updates the public website through the existing API."
+        meta={
+          <>
+            <span>{data?.total ?? 0} total records</span>
+            <span>{publishedHere} published in this view</span>
+            <span>{filtered ? "Filtered" : "Unfiltered"}</span>
+          </>
+        }
+        actions={
+          <Button
+            icon={Plus}
+            onClick={() => {
+              setEditing(null);
+              setPreviewing(null);
+              mutation.reset();
+              setCreating(true);
+            }}
+          >
+            New project
+          </Button>
+        }
+      />
+
+      {mutation.error && (
+        <div style={{ marginBottom: 14 }}>
+          <Notice tone="danger">{mutation.error}</Notice>
+        </div>
+      )}
+      {notice && (
+        <div style={{ marginBottom: 14 }}>
+          <Notice
+            tone="success"
+            action={
+              <button type="button" className="button button--plain button--sm" onClick={() => setNotice("")}>
+                Dismiss
+              </button>
+            }
+          >
+            {notice}
+          </Notice>
+        </div>
+      )}
+
+      <div className="kpi-grid" style={{ marginBottom: 16 }}>
+        <Kpi label="Total records" value={data?.total ?? 0} hint="Across the portfolio" icon={ImageIcon} />
+        <Kpi label="Published here" value={publishedHere} hint="Live case studies in this view" icon={BadgeCheck} tone="emerald" />
+        <Kpi label="Drafts here" value={projects.length - publishedHere} hint="Not visible to the public" icon={Pencil} tone="amber" />
+        <Kpi label="Pages" value={data?.pages ?? 1} hint={`${PAGE_SIZE} records per page`} icon={Eye} tone="sky" />
+      </div>
+
+      <div className="filter-chips" style={{ marginBottom: 12 }}>
+        {STATE_CHIPS.map((chip) => (
+          <button
+            key={chip.id || "all"}
+            type="button"
+            className={state === chip.id ? "chip is-active" : "chip"}
+            onClick={() => setState(chip.id)}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="toolbar" style={{ marginBottom: 14 }}>
+        <label className="search-field">
+          <span className="visually-hidden">Search portfolio</span>
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search title, client or slugâ€¦"
+          />
+        </label>
+        <label className="select-field">
+          <span className="visually-hidden">Sort portfolio</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort portfolio">
+            <option value="updated">Recently updated</option>
+            <option value="title">Title</option>
+            <option value="order">Display order</option>
+          </select>
+        </label>
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={FilterX}
+            onClick={() => {
+              setSearch("");
+              setState("");
+            }}
+          >
+            Clear
+          </Button>
+        )}
+        <span className="toolbar-meta">{projects.length} shown</span>
+      </div>
+
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Category</th>
+              <th>Client</th>
+              <th>State</th>
+              <th>Updated</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.length === 0 ? (
+              <tr>
+                <td className="table-empty" colSpan={6}>
+                  <EmptyState
+                    icon={ImageIcon}
+                    title={filtered ? "No projects match this view" : "No portfolio projects yet"}
+                    description={
+                      filtered
+                        ? "Try a different state or clear the search."
+                        : "Create the first draft to start building the public case study library."
+                    }
+                    action={
+                      filtered ? (
+                        <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setState(""); }}>
+                          Clear filters
+                        </Button>
+                      ) : (
+                        <Button size="sm" icon={Plus} onClick={() => setCreating(true)}>
+                          New project
+                        </Button>
+                      )
+                    }
+                    compact
+                  />
+                </td>
+              </tr>
+            ) : (
+              sorted.map((project) => (
+                <tr key={project._id}>
+                  <td>
+                    <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                      <span className="case-thumb">
+                        {project.heroImage ? <img src={project.heroImage} alt="" /> : initials(project.title)}
+                      </span>
+                      <div>
+                        <span className="cell-title">{project.title}</span>
+                        <span className="cell-sub">/{project.slug}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{project.category || <span className="muted">â€”</span>}</td>
+                  <td>{project.client || <span className="muted">â€”</span>}</td>
+                  <td>
+                    <StatusPill
+                      status={project.isPublished ? "emerald" : "slate"}
+                      label={project.isPublished ? "Published" : "Draft"}
+                    />
+                  </td>
+                  <td>{formatDate(project.updatedAt || project.createdAt)}</td>
+                  <td className="cell-actions">
+                    <Button variant="ghost" size="sm" onClick={() => setPreviewing(project)}>
+                      Preview
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => startEditing(project)}>
+                      Edit
+                    </Button>
+                    {canPublish && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleToggle(project)}
+                        disabled={mutation.pending}
+                      >
+                        {project.isPublished ? "Unpublish" : "Publish"}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <AdminPagination
+        page={data?.page || page}
+        pages={data?.pages || 1}
+        total={data?.total || 0}
+        onChange={setPage}
+        disabled={loading || refreshing}
+      />
+
+      <div className="local-banner" style={{ marginTop: 14 }}>
+        <Download size={16} aria-hidden="true" />
+        <span>
+          <strong>Real content.</strong> Create, edit and publish actions write through
+          the existing portfolio API. Only the local preview drawer is read-only.
+        </span>
+      </div>
+
+      <Drawer
+        open={creating}
+        onClose={() => setCreating(false)}
+        title="Create a portfolio project"
+        subtitle="Saved as a draft first. Publish when it is ready."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreating(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="portfolio-form" disabled={mutation.pending}>
+              {mutation.pending ? "Savingâ€¦" : "Create draft"}
+            </Button>
+          </>
+        }
+      >
+        <PortfolioForm
+          initial={null}
+          submitLabel="Create draft"
+          pending={mutation.pending}
+          onSubmit={handleCreate}
+          onCancel={() => setCreating(false)}
+        />
+      </Drawer>
+
+      <Drawer
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title="Edit portfolio project"
+        subtitle={editing?.title || ""}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="portfolio-form" disabled={mutation.pending}>
+              {mutation.pending ? "Savingâ€¦" : "Save changes"}
+            </Button>
+          </>
+        }
+      >
+        {editing && (
+          <PortfolioForm
+            key={editing._id}
+            initial={editing}
+            submitLabel="Save changes"
+            pending={mutation.pending}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditing(null)}
+          />
+        )}
+      </Drawer>
+
+      <Modal
+        open={Boolean(previewing)}
+        onClose={() => setPreviewing(null)}
+        title={previewing?.title || "Portfolio preview"}
+        description="How this story reads on its public project page."
+        size="wide"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setPreviewing(null)}>
+              Close
+            </Button>
+            {previewing && (
+              <>
+                {canPublish && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => handleToggle(previewing)}
+                    disabled={mutation.pending}
+                  >
+                    {previewing.isPublished ? "Unpublish" : "Publish"}
+                  </Button>
+                )}
+                <Button icon={ArrowUpRight} onClick={() => startEditing(previewing)}>
+                  Edit project
+                </Button>
+              </>
+            )}
+          </>
+        }
+      >
+        <PortfolioPreview project={previewing} />
+      </Modal>
+    </AdminState>
+  );
+}
+
