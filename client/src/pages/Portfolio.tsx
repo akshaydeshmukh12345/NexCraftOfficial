@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { ProjectMedia } from "../components/CardMedia";
+import HoverArrow from "../components/HoverArrow";
+import { useSearchParams } from "react-router-dom";
 import {
-  ArrowRight,
-  ArrowUpRight,
   Layers3,
   Code2,
   HeartPulse,
@@ -15,25 +15,11 @@ import {
   ChartNoAxesCombined,
   ShieldCheck,
   Zap,
-  Image as ImageIcon,
   Play,
 } from "lucide-react";
-import { useGetPortfolioQuery } from "../services/baseApi";
+import { refreshContent, useGetPortfolioQuery } from "../services/baseApi";
 import CardSlider from "./services/CardSlider";
 import "./Portfolio.css";
-
-type Project = {
-  _id?: string;
-  id?: string;
-  title: string;
-  category: string;
-  description?: string;
-  heroImage?: string;
-  image?: string;
-  thumbnail?: string;
-  technologies?: string[];
-  projectUrl?: string;
-};
 
 type PortfolioStats = {
   projectsDelivered?: number;
@@ -68,28 +54,7 @@ const processSteps = [
   },
 ];
 
-const categories = [
-  "All Projects",
-  "Web Development",
-  "Digital Marketing",
-  "Video Editing",
-  "Graphic Design",
-];
-
-const categoryMap: Record<string, string> = {
-  "Web Development": "web-development",
-  "Digital Marketing": "digital-marketing",
-  "Video Editing": "video-editing",
-  "Graphic Design": "graphic-design",
-};
-
-const formatCategory = (category: string) => {
-  const matchingCategory = Object.entries(categoryMap).find(
-    ([, slug]) => slug === category?.toLowerCase(),
-  );
-
-  if (matchingCategory) return matchingCategory[0];
-
+const formatCategory = (category = "") => {
   return category
     ?.split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -97,15 +62,16 @@ const formatCategory = (category: string) => {
 };
 
 export default function Portfolio() {
-  const [activeCategory, setActiveCategory] = useState("All Projects");
+  const [params, setParams] = useSearchParams();
 
   const {
-    data: portfolioResponse,
+    data: projects = [],
     isLoading: loading,
     isError,
-  } = useGetPortfolioQuery();
+  } = useGetPortfolioQuery(undefined, refreshContent);
 
-  const projects: Project[] = portfolioResponse?.data ?? [];
+  const categories = ["All Projects", ...new Set(projects.map((item) => formatCategory(item.category)).filter(Boolean))];
+  const activeCategory = formatCategory(params.get("category") || "") || "All Projects";
 
   // Backend currently does not provide portfolio statistics.
   const stats: PortfolioStats = {};
@@ -114,49 +80,23 @@ export default function Portfolio() {
     ? "Unable to load portfolio projects. Please try again later."
     : "";
 
-  const filteredProjects = useMemo(() => {
-    if (activeCategory === "All Projects") return projects;
-
-    const selectedCategory = categoryMap[activeCategory];
-
-    return projects.filter(
-      (project) => project.category?.toLowerCase() === selectedCategory,
-    );
-  }, [projects, activeCategory]);
+  const filteredProjects = projects.filter((item) =>
+    activeCategory === "All Projects" || formatCategory(item.category).toLowerCase() === activeCategory.toLowerCase()
+  ).map((item) => ({ ...item, projectUrl: "/portfolio/" + encodeURIComponent(item.slug) }));
 
   const projectCards = filteredProjects.map((project) => (
-    <article
+    <a
+      href={project.projectUrl}
+      aria-label={`Open ${project.title}`}
       className="portfolio-project-card"
-      key={project._id ?? project.id ?? project.title}
+      key={project._id}
     >
       <div className="portfolio-project-image">
-        {project.heroImage || project.image || project.thumbnail ? (
-          <img
-            src={project.heroImage || project.image || project.thumbnail}
-            alt={project.title}
-            loading="lazy"
-          />
-        ) : (
-          <div className="portfolio-project-image-placeholder">
-            <ImageIcon size={36} />
-          </div>
-        )}
+        <ProjectMedia project={project} />
 
         <span className="portfolio-project-category">
           {formatCategory(project.category)}
         </span>
-
-        {project.projectUrl && (
-          <a
-            href={project.projectUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="portfolio-project-overlay"
-            aria-label={`View ${project.title}`}
-          >
-            <ArrowUpRight size={23} />
-          </a>
-        )}
       </div>
 
       <div className="portfolio-project-info">
@@ -165,17 +105,9 @@ export default function Portfolio() {
           <p>{project.description}</p>
         </div>
 
-        {project.projectUrl && (
-          <a
-            href={project.projectUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="portfolio-project-link"
-            aria-label={`Open ${project.title}`}
-          >
-            <ArrowUpRight size={19} />
-          </a>
-        )}
+        <span className="portfolio-project-link">
+          <HoverArrow size={19} />
+        </span>
       </div>
 
       {project.technologies?.length ? (
@@ -185,7 +117,7 @@ export default function Portfolio() {
           ))}
         </div>
       ) : null}
-    </article>
+    </a>
   ));
 
   return (
@@ -211,11 +143,11 @@ export default function Portfolio() {
 
             <div className="portfolio-hero-actions">
               <a href="#featured-projects" className="portfolio-primary-btn">
-                Explore Projects <ArrowUpRight size={17} />
+                Explore Projects <HoverArrow size={17} />
               </a>
 
               <a href="#portfolio-process" className="portfolio-secondary-btn">
-                Our Approach <ArrowRight size={17} />
+                Our Approach <HoverArrow size={17} />
               </a>
             </div>
 
@@ -324,7 +256,7 @@ export default function Portfolio() {
                     ? "portfolio-filter active"
                     : "portfolio-filter"
                 }
-                onClick={() => setActiveCategory(category)}
+                onClick={() => setParams(category === "All Projects" ? {} : { category: category.toLowerCase().replaceAll(" ", "-") })}
               >
                 {category}
               </button>
@@ -347,7 +279,7 @@ export default function Portfolio() {
               <h3>Projects will appear here</h3>
               <p>{error}</p>
             </div>
-          ) : filteredProjects.length > 4 ? (
+          ) : filteredProjects.length > 1 ? (
             <CardSlider
               key={activeCategory}
               label="Portfolio projects"
@@ -395,9 +327,6 @@ export default function Portfolio() {
                     <Icon size={27} />
                   </div>
 
-                  <span className="portfolio-process-number">
-                    {step.number}
-                  </span>
 
                   <h3>{step.title}</h3>
                   <p>{step.description}</p>

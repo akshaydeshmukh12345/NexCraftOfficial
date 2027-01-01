@@ -919,6 +919,15 @@
 }
 
 @media (max-width: 850px) {
+  .contact-form :is(input, select, textarea) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+
+  .contact-final-cta {
+    flex-wrap: wrap;
+  }
+
   .contact-hero {
     grid-template-columns: 1fr 0.9fr;
     gap: 10px;

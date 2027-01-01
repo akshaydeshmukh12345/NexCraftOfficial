@@ -1,4 +1,10 @@
+import { ArrowUp, Mail, Phone } from "lucide-react";
+import { refreshContent, servicePath, useGetServicesQuery, useSubscribeNewsletterMutation } from "../services/baseApi";
+import HoverArrow from "./HoverArrow";
 import "./Footer.css";
+
+const supportEmail = "supportnexcraft@gmail.com";
+const businessPhone = "8305370755";
 
 const exploreLinks = [
   { label: "About", href: "/about" },
@@ -9,16 +15,6 @@ const exploreLinks = [
   { label: "Contact", href: "/contact" },
   { label: "Privacy Policy", href: "/privacy" },
   { label: "Terms & Conditions", href: "/terms" },
-];
-
-const serviceLinks = [
-  { label: "Web Development", href: "/services#web-development" },
-  {
-    label: "Digital Marketing",
-    href: "/services#social-media-marketing",
-  },
-  { label: "Video Editing", href: "/services#video-editing" },
-  { label: "Graphic Design", href: "/services#graphic-designing" },
 ];
 
 const socialLinks = [
@@ -54,7 +50,55 @@ const socialLinks = [
   },
 ];
 
+function FooterNewsletter() {
+  const [subscribe, { data, error, isLoading, reset }] = useSubscribeNewsletterMutation();
+  const message = error && "data" in error ? (error.data as { message?: string })?.message : undefined;
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isLoading) return;
+    const form = event.currentTarget;
+    const email = String(new FormData(form).get("email")).trim();
+    const result = await subscribe(email);
+    if (result.data) form.reset();
+  }
+
+  return (
+    <section className="footer__newsletter" aria-labelledby="footer-newsletter-title">
+      <div>
+        <h3 id="footer-newsletter-title">Get Creative Insights in Your Inbox</h3>
+        <p>Design tips, development ideas and a closer look at our latest work.</p>
+      </div>
+      <form onSubmit={handleSubmit} aria-label="Newsletter subscription">
+        <div className="footer__signup">
+          <input
+            type="email"
+            name="email"
+            autoComplete="email"
+            aria-label="Email address"
+            placeholder="Your email address"
+            required
+            maxLength={254}
+            pattern=".+@.+[.].+"
+            title="Enter a valid email address, such as name@example.com"
+            readOnly={isLoading}
+            onChange={() => { if (data || error) reset(); }}
+          />
+          <button type="submit" disabled={isLoading}>
+            {isLoading ? "Subscribing…" : "Subscribe"}
+          </button>
+        </div>
+        <p role="status" className="footer__feedback">
+          {error ? message || "Unable to subscribe right now. Please try again." : data?.message}
+        </p>
+      </form>
+    </section>
+  );
+}
+
 function Footer() {
+  const { data: services = [] } = useGetServicesQuery(undefined, refreshContent);
+  const serviceLinks = services.map((item) => ({ label: item.title, href: servicePath(item) }));
   return (
     <footer className="footer">
       <div className="footer__container">
@@ -75,7 +119,7 @@ function Footer() {
 
           <a href="/contact" className="footer__cta-button">
             Let's Talk
-            <span aria-hidden="true">↗</span>
+            <span aria-hidden="true"><HoverArrow /></span>
           </a>
         </section>
 
@@ -87,10 +131,11 @@ function Footer() {
               Nex<span>Craft</span>.
             </a>
 
-            <p>
-              NexCraft brings creative thinking, design and technology together
-              to create meaningful digital experiences and brand solutions.
-            </p>
+            <p>Building meaningful digital experiences for ambitious brands.</p>
+            <address className="footer__contact">
+              <a href={`mailto:${supportEmail}`}><Mail size={15} aria-hidden="true" />{supportEmail}</a>
+              <a href={`tel:${businessPhone}`}><Phone size={15} aria-hidden="true" />{businessPhone}</a>
+            </address>
           </div>
 
           {/* EXPLORE */}
@@ -149,11 +194,22 @@ function Footer() {
           </div>
         </div>
 
+        <FooterNewsletter />
+
         {/* FOOTER BOTTOM */}
         <div className="footer__bottom">
           <p>© {new Date().getFullYear()} NexCraft. All rights reserved.</p>
 
           <p>Designed with purpose. Built with creativity.</p>
+          <button
+            type="button"
+            className="footer__top"
+            aria-label="Back to top"
+            title="Back to top"
+            onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })}
+          >
+            <ArrowUp size={17} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </footer>

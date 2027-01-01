@@ -261,7 +261,7 @@
 }
 
 .faq-item__answer-wrapper {
-  padding: 0 52px 18px;
+  padding: 0 52px 18px 19px;
 }
 
 .faq-item__answer {
@@ -357,7 +357,13 @@
   }
 
   .faq-item__answer-wrapper {
-    padding: 0 39px 16px;
+    padding: 0 39px 16px 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .faq__services-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

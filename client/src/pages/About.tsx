@@ -1,45 +1,47 @@
+import { Sparkles, Users, PenTool, Zap, BookOpen, BadgeCheck, Layers, Target, ListChecks, Eye, Rocket, Code2, Megaphone, Clapperboard, Palette } from "lucide-react";
+import HoverArrow from "../components/HoverArrow";
 import CardSlider from "./services/CardSlider";
 import "./About.css";
 
 const philosophyItems = [
   {
     number: "01",
-    icon: "✳",
+    icon: Sparkles,
     title: "Creativity",
     description:
       "Exploring thoughtful possibilities and finding clear ways to express ideas.",
   },
   {
     number: "02",
-    icon: "♧",
+    icon: Users,
     title: "Collaboration",
     description:
       "Bringing different perspectives together around a shared purpose.",
   },
   {
     number: "03",
-    icon: "▱",
+    icon: PenTool,
     title: "Purposeful design",
     description:
       "Making considered choices that support the message and the people using it.",
   },
   {
     number: "04",
-    icon: "ϟ",
+    icon: Zap,
     title: "Innovation",
     description:
       "Staying curious about new tools and approaches without following trends blindly.",
   },
   {
     number: "05",
-    icon: "▤",
+    icon: BookOpen,
     title: "Continuous learning",
     description:
       "Learning from the process and applying that perspective to future work.",
   },
   {
     number: "06",
-    icon: "✓",
+    icon: BadgeCheck,
     title: "Quality execution",
     description:
       "Giving the details care from the first conversation through delivery.",
@@ -48,54 +50,36 @@ const philosophyItems = [
 
 const approachItems = [
   {
-    icon: "▱",
+    icon: Layers,
     title: "Disciplines collaborate.",
     description:
       "Creative, design and technical skills work together from the start.",
   },
   {
-    icon: "◎",
+    icon: Target,
     title: "Purpose guides choices.",
     description:
       "Every decision is aligned with the goals and the bigger picture.",
   },
   {
-    icon: "☷",
+    icon: ListChecks,
     title: "Scope is discussed.",
     description: "We keep things clear, practical and aligned at every stage.",
   },
 ];
 
-const capabilities = [
-  {
-    icon: "</>",
-    title: "Web Development",
-    href: "/services#web-development",
-  },
-  {
-    icon: "▥",
-    title: "Social Media & Digital Marketing",
-    href: "/services#social-media-marketing",
-  },
-  {
-    icon: "▷",
-    title: "Video Editing",
-    href: "/services#video-editing",
-  },
-  {
-    icon: "♧",
-    title: "Graphic Designing",
-    href: "/services#graphic-designing",
-  },
-];
+import { refreshContent, servicePath, useGetServicesQuery } from "../services/baseApi";
+
+const icons = { "web-development": Code2, "digital-marketing": Megaphone, "video-editing": Clapperboard, "graphic-design": Palette };
 
 export default function About() {
+  const { data: capabilities = [] } = useGetServicesQuery(undefined, refreshContent);
   return (
     <main className="about-page">
       {/* HERO */}
       <section className="about-card about-hero">
         <div className="about-hero__content">
-          <span className="about-eyebrow">ABOUT NEXCRAFT / 01</span>
+          <span className="about-eyebrow">ABOUT NEXCRAFT</span>
 
           <h1>
             Different minds.
@@ -110,7 +94,7 @@ export default function About() {
           </p>
 
           <a href="/contact" className="about-primary-button">
-            Let's build something together <span>↗</span>
+            Let's build something together <span><HoverArrow /></span>
           </a>
         </div>
 
@@ -122,7 +106,7 @@ export default function About() {
       </section>
 
       {/* OUR STORY */}
-      <section className="about-card about-story">
+      <section id="our-story" className="about-card about-story">
         <div className="about-story__content">
           <span className="about-eyebrow">OUR STORY</span>
 
@@ -152,7 +136,7 @@ export default function About() {
       <section className="about-purpose-grid">
         <article className="about-card about-purpose-card">
           <div className="about-icon-box">
-            <span>◎</span>
+            <Eye aria-hidden="true" size={29} />
           </div>
 
           <div className="about-purpose-content">
@@ -169,7 +153,7 @@ export default function About() {
 
         <article className="about-card about-purpose-card">
           <div className="about-icon-box">
-            <span>♧</span>
+            <Rocket aria-hidden="true" size={29} />
           </div>
 
           <div className="about-purpose-content">
@@ -186,7 +170,7 @@ export default function About() {
       </section>
 
       {/* PHILOSOPHY */}
-      <section className="about-card about-philosophy">
+      <section id="why-nexcraft" className="about-card about-philosophy">
         <div className="about-section-heading">
           <span className="about-eyebrow">OUR PHILOSOPHY</span>
 
@@ -199,7 +183,7 @@ export default function About() {
           {philosophyItems.map((item) => (
             <article className="about-mini-card" key={item.number}>
               <div className="about-icon-box about-icon-box--small">
-                <span>{item.icon}</span>
+                <item.icon aria-hidden="true" size={23} strokeWidth={1.7} />
               </div>
 
               <div className="about-mini-card__content">
@@ -212,7 +196,7 @@ export default function About() {
       </section>
 
       {/* APPROACH */}
-      <section className="about-card about-approach">
+      <section id="our-approach" className="about-card about-approach">
         <div className="about-section-heading">
           <span className="about-eyebrow">
             WHAT MAKES OUR APPROACH DIFFERENT
@@ -227,7 +211,7 @@ export default function About() {
           {approachItems.map((item) => (
             <article className="about-mini-card" key={item.title}>
               <div className="about-icon-box about-icon-box--small">
-                <span>{item.icon}</span>
+                <item.icon aria-hidden="true" size={23} strokeWidth={1.7} />
               </div>
 
               <div className="about-mini-card__content">
@@ -248,23 +232,26 @@ export default function About() {
         </div>
 
         <div className="about-capabilities-grid">
-          {capabilities.map((item) => (
-            <a
-              href={item.href}
-              className="about-capability-card"
-              key={item.title}
-            >
-              <span className="about-icon-box about-icon-box--small">
-                {item.icon}
-              </span>
+          {capabilities.map((item) => {
+            const Icon = icons[item.category] ?? Layers;
+            return (
+              <a
+                href={servicePath(item)}
+                className="about-capability-card"
+                key={item.title}
+              >
+                <span className="about-icon-box about-icon-box--small">
+                  <Icon aria-hidden="true" size={23} strokeWidth={1.7} />
+                </span>
 
-              <strong>{item.title}</strong>
+                <strong>{item.title}</strong>
 
-              <span className="about-capability-arrow" aria-hidden="true">
-                ↗
-              </span>
-            </a>
-          ))}
+                <span className="about-capability-arrow" aria-hidden="true">
+                  <HoverArrow />
+                </span>
+              </a>
+            );
+          })}
         </div>
       </section>
     </main>

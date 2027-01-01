@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import CardMedia from "../components/CardMedia";
+import HoverArrow from "../components/HoverArrow";
+import { useMemo, useState } from "react";
 import {
-  ArrowUpRight,
+  ArrowLeft,
   Code2,
   Layers3,
   Pencil,
@@ -14,33 +16,14 @@ import {
   BookOpen,
 } from "lucide-react";
 
+import { useParams, useSearchParams } from "react-router-dom";
+import {
+  refreshContent, useGetInsightQuery, useGetInsightsQuery, useSubscribeNewsletterMutation,
+  type Insight,
+} from "../services/baseApi";
+
 import CardSlider from "./services/CardSlider";
 import "./Insights.css";
-
-type Insight = {
-  _id?: string;
-  id?: string;
-  title: string;
-  slug?: string;
-  category: string;
-  description: string;
-  image?: string;
-  thumbnail?: string;
-  readTime?: number;
-  publishedAt?: string;
-  featured?: boolean;
-  articleUrl?: string;
-  content?: string;
-  author?: string;
-};
-
-type InsightsResponse = {
-  insights?: Insight[];
-  featuredInsight?: Insight;
-  categories?: string[];
-};
-
-const API_URL = import.meta.env.VITE_API_URL;
 
 const categoryIcons: Record<string, typeof Code2> = {
   Technology: Code2,
@@ -68,118 +51,121 @@ function formatDate(date?: string) {
 }
 
 export default function Insights() {
-  const [insights, setInsights] = useState<Insight[]>([]);
-  const [featuredInsight, setFeaturedInsight] = useState<Insight | null>(null);
+  const { slug } = useParams();
+  return slug ? <Article slug={slug} /> : <InsightList />;
+}
 
-  const [categories, setCategories] = useState<string[]>([]);
-  const [activeCategory, setActiveCategory] = useState("All Insights");
+// The editor can export a numbered section as a separate one-item list.
+function formatArticle(html: string) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const root = template.content;
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  for (const paragraph of Array.from(root.children)) {
+    if (!paragraph.matches("p") || !paragraph.querySelector("br")) continue;
+    const lines: Node[][] = [[]];
+    for (const node of paragraph.childNodes) {
+      if (node.nodeName === "BR") lines.push([]);
+      else lines[lines.length - 1].push(node);
+    }
+    const isHeading = (line: Node[]) =>
+      /^(introduction|conclusion)$/i.test(line.map(node => node.textContent).join("").trim());
+    if (lines.some(isHeading)) {
+      paragraph.replaceWith(...lines.map(line => {
+        const block = document.createElement(isHeading(line) ? "h2" : "p");
+        block.append(...line);
+        return block;
+      }));
+    }
+  }
 
+  const sections = Array.from(root.children).filter(list =>
+    list.matches("ol:not([start]):not([reversed])") && list.children.length === 1 &&
+    list.nextElementSibling?.matches("p") && list.firstElementChild?.matches("li:not([value])") &&
+    !list.querySelector("ol, ul, p, h1, h2, h3, h4, h5, h6"));
+  if (sections.length > 1) {
+    sections.forEach((list, i) => {
+      list.setAttribute("start", String(i + 1));
+      list.classList.add("insights-numbered-heading");
+      const item = list.firstElementChild!;
+      const heading = document.createElement("h2");
+      heading.append(...item.childNodes);
+      item.append(heading);
+    });
+  }
+  return template.innerHTML;
+}
+
+function Article({ slug }: { slug: string }) {
+  const { currentData, error, isFetching } = useGetInsightQuery(slug, refreshContent);
+  const article = error ? undefined : currentData?.data;
+  const content = useMemo(() => formatArticle(article?.content ?? ""), [article?.content]);
+  const missing = error && "status" in error && error.status === 404;
+
+  return (
+    <div className="insights-page">
+      <div className="insights-container insights-detail">
+        <a className="insights-read-link" href="/insights"><ArrowLeft size={16} />Back to Insights</a>
+        {article ? (
+          <article className="insights-story">
+            <span className="insights-eyebrow">{article.category}</span>
+            <h1>{article.title}</h1>
+            <div className="insights-article-meta">
+              <span>{article.author}</span>
+              <span><CalendarDays size={15} />{formatDate(article.publishedAt)}</span>
+              <span><Clock3 size={15} />{article.readTime} min read</span>
+            </div>
+            {article.image && <div className="insights-featured-image">
+              <CardMedia src={article.image} title={article.title} loading="eager" />
+            </div>}
+            {/* Only server-sanitized article HTML is returned by the detail API. */}
+            <div className="insights-article-body" dangerouslySetInnerHTML={{ __html: content }} />
+          </article>
+        ) : (
+          <div className="insights-empty-state">
+            <h2>{isFetching ? "Loading article..." : missing ? "404 - Article not found" : "Article temporarily unavailable"}</h2>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InsightList() {
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("category") || "";
+  function setActiveCategory(category: string) {
+    const next = new URLSearchParams(params);
+    if (category) next.set("category", category);
+    else next.delete("category");
+    setParams(next, { preventScrollReset: true });
+  }
+  const { currentData, data, isFetching, isError } = useGetInsightsQuery({
+    category: selected || undefined,
+    search: params.get("search")?.trim() || undefined,
+  }, refreshContent);
+  const loading = isFetching && !currentData;
+  const categories = data?.categories ?? [];
+  const activeCategory = categories.find((name) => name.toLowerCase() === selected.toLowerCase()) || selected;
+  const featuredInsight = currentData?.featuredInsight;
+  const error = isError ? "Unable to load insights." : "";
+  const [subscribe, { isLoading: subscribing }] = useSubscribeNewsletterMutation();
   const [email, setEmail] = useState("");
-  const [subscribing, setSubscribing] = useState(false);
   const [subscriptionMessage, setSubscriptionMessage] = useState("");
   const [subscriptionError, setSubscriptionError] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function fetchInsights() {
-      if (!API_URL) {
-        setError("Insights API configuration is not available.");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const response = await fetch(`${API_URL.replace(/\/$/, "")}/insights`, {
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error("Unable to load insights.");
-        }
-
-        const data: InsightsResponse = await response.json();
-
-        const articleList = Array.isArray(data.insights) ? data.insights : [];
-
-        setInsights(articleList);
-
-        setFeaturedInsight(
-          data.featuredInsight ??
-            articleList.find((article) => article.featured) ??
-            null,
-        );
-
-        const apiCategories = Array.isArray(data.categories)
-          ? data.categories
-          : [...new Set(articleList.map((article) => article.category))];
-
-        setCategories(apiCategories);
-        setError("");
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong while loading insights.",
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    fetchInsights();
-
-    return () => controller.abort();
-  }, []);
-
-  const filteredInsights = useMemo(() => {
-    if (activeCategory === "All Insights") return insights;
-
-    return insights.filter(
-      (article) =>
-        article.category.toLowerCase() === activeCategory.toLowerCase(),
-    );
-  }, [insights, activeCategory]);
-
-  const articleLink = (article: Insight) =>
-    article.articleUrl || "/insights#insights-articles";
-
-  const visibleInsights = useMemo(
-    () =>
-      filteredInsights.filter(
-        (article) =>
-          !(
-            (article._id && article._id === featuredInsight?._id) ||
-            (article.id && article.id === featuredInsight?.id)
-          ),
-      ),
-    [filteredInsights, featuredInsight],
+  const articleLink = (article: Insight) => "/insights/" + encodeURIComponent(article.slug);
+  const visibleInsights = (currentData?.insights ?? []).filter(
+    (article) => article._id !== featuredInsight?._id,
   );
 
   const articleCards = visibleInsights.map((article) => (
     <article
       className="insights-article-card"
-      key={article._id ?? article.id ?? article.slug}
+      key={article._id}
     >
       <a href={articleLink(article)} className="insights-card-image">
-        {article.image || article.thumbnail ? (
-          <img
-            src={article.image || article.thumbnail}
-            alt={article.title}
-            loading="lazy"
-          />
-        ) : (
-          <div className="insights-image-placeholder">
-            <BookOpen size={35} />
-          </div>
-        )}
+        <CardMedia src={article.image} fallback={article.thumbnail} title={article.title} />
       </a>
 
       <div className="insights-card-content">
@@ -209,7 +195,7 @@ export default function Insights() {
             className="insights-card-arrow"
             aria-label={`Read ${article.title}`}
           >
-            <ArrowUpRight size={18} />
+            <HoverArrow size={18} />
           </a>
         </div>
       </div>
@@ -224,42 +210,15 @@ export default function Insights() {
 
     if (!email.trim()) return;
 
-    if (!API_URL) {
-      setSubscriptionError(true);
-      setSubscriptionMessage("Newsletter API configuration is unavailable.");
-      return;
-    }
-
     try {
-      setSubscribing(true);
-
-      const response = await fetch(
-        `${API_URL.replace(/\/$/, "")}/newsletter/subscribe`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email: email.trim() }),
-        },
-      );
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.message || "Subscription failed.");
-      }
-
+      const result = await subscribe(email.trim()).unwrap();
       setSubscriptionError(false);
       setSubscriptionMessage(result.message || "Thank you for subscribing!");
       setEmail("");
     } catch (err) {
       setSubscriptionError(true);
-      setSubscriptionMessage(
-        err instanceof Error ? err.message : "Unable to subscribe right now.",
-      );
-    } finally {
-      setSubscribing(false);
+      const response = err as { data?: { message?: string } };
+      setSubscriptionMessage(response.data?.message || "Unable to subscribe right now.");
     }
   }
 
@@ -287,12 +246,12 @@ export default function Insights() {
             <div className="insights-hero-actions">
               <a href="#insights-articles" className="insights-primary-btn">
                 Explore Articles
-                <ArrowUpRight size={17} />
+                <HoverArrow size={17} />
               </a>
 
               <a href="#insights-newsletter" className="insights-secondary-btn">
                 Subscribe
-                <ArrowUpRight size={17} />
+                <HoverArrow size={17} />
               </a>
             </div>
           </div>
@@ -360,16 +319,7 @@ export default function Insights() {
           ) : featuredInsight ? (
             <>
               <div className="insights-featured-image">
-                {featuredInsight.image || featuredInsight.thumbnail ? (
-                  <img
-                    src={featuredInsight.image || featuredInsight.thumbnail}
-                    alt={featuredInsight.title}
-                  />
-                ) : (
-                  <div className="insights-image-placeholder">
-                    <BookOpen size={42} />
-                  </div>
-                )}
+                <CardMedia src={featuredInsight.image} fallback={featuredInsight.thumbnail} title={featuredInsight.title} loading="eager" />
               </div>
 
               <div className="insights-featured-content">
@@ -388,7 +338,7 @@ export default function Insights() {
                     className="insights-read-link"
                   >
                     Read Article
-                    <ArrowUpRight size={17} />
+                    <HoverArrow size={17} />
                   </a>
 
                   <div className="insights-article-meta">
@@ -425,11 +375,11 @@ export default function Insights() {
             <button
               type="button"
               className={
-                activeCategory === "All Insights"
+                !activeCategory
                   ? "insights-category active"
                   : "insights-category"
               }
-              onClick={() => setActiveCategory("All Insights")}
+              onClick={() => setActiveCategory("")}
             >
               All Insights
             </button>
@@ -479,8 +429,8 @@ export default function Insights() {
               <h3>Insights are temporarily unavailable</h3>
               <p>{error}</p>
             </div>
-          ) : filteredInsights.length > 0 ? (
-            visibleInsights.length > 4 ? (
+          ) : currentData?.insights.length ? (
+            visibleInsights.length > 1 ? (
               <CardSlider
                 key={activeCategory}
                 label="Insights articles"
@@ -531,7 +481,7 @@ export default function Insights() {
 
             <button type="submit" disabled={subscribing}>
               {subscribing ? "Subscribing..." : "Subscribe"}
-              {!subscribing && <ArrowUpRight size={17} />}
+              {!subscribing && <HoverArrow size={17} />}
             </button>
           </form>
 

@@ -1,6 +1,7 @@
+import HoverArrow from "../components/HoverArrow";
+import { useState, type FormEvent } from "react";
+import { refreshContent, useGetServicesQuery, useSubmitContactMutation } from "../services/baseApi";
 import {
-  ArrowRight,
-  ArrowUpRight,
   CheckCircle2,
   Mail,
   ShieldCheck,
@@ -40,14 +41,6 @@ const contactOptions = [
   },
 ];
 
-const projectTypes = [
-  "Web Development",
-  "Digital Marketing",
-  "Video Editing",
-  "Graphic Design",
-  "Other",
-];
-
 const workSteps = [
   {
     number: "01",
@@ -68,6 +61,33 @@ const workSteps = [
 ];
 
 export default function Contact() {
+  const { data: services = [], isError, isLoading } = useGetServicesQuery(undefined, refreshContent);
+  const [submit, { isLoading: sending }] = useSubmitContactMutation();
+  const [notice, setNotice] = useState("");
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const field = (name: string) => String(fields.get(name) || "").trim();
+    const service = field("service") === "other" ? "" : field("service");
+    const privacyConsent = !!service && window.confirm(
+      "Do you consent to NexCraft storing your project details and contacting you about this enquiry? See /privacy for the privacy policy."
+    );
+    if (service && !privacyConsent) return;
+    setNotice("");
+    try {
+      const result = await submit({
+        name: field("name"), email: field("email"), phone: field("phone").replace(/[ ()-]/g, ""),
+        company: field("company"), service, message: field("message"), privacyConsent,
+      }).unwrap();
+      form.reset();
+      setNotice(result.message);
+    } catch (error) {
+      setNotice((error as { data?: { message?: string } }).data?.message || "Unable to submit. Please try again.");
+    }
+  }
   return (
     <main className="contact-page">
       <div className="contact-container">
@@ -92,12 +112,12 @@ export default function Contact() {
             <div className="contact-hero-actions">
               <a href="#contact-form" className="contact-primary-button">
                 Start a Conversation
-                <ArrowUpRight size={17} />
+                <HoverArrow size={17} />
               </a>
 
               <a href="#contact-options" className="contact-secondary-button">
                 Explore Contact Options
-                <ArrowRight size={17} />
+                <HoverArrow size={17} />
               </a>
             </div>
 
@@ -138,7 +158,7 @@ export default function Contact() {
                   Let's Connect
                 </div>
 
-                <ArrowUpRight size={19} />
+                <HoverArrow size={19} />
               </div>
 
               <div className="contact-visual-card-content">
@@ -154,9 +174,9 @@ export default function Contact() {
 
                 <div className="contact-visual-card-footer">
                   <span>IDEA</span>
-                  <ArrowRight size={17} />
+                  <HoverArrow size={17} />
                   <span>STRATEGY</span>
-                  <ArrowRight size={17} />
+                  <HoverArrow size={17} />
                   <span>BUILD</span>
                 </div>
               </div>
@@ -197,7 +217,7 @@ export default function Contact() {
                   </div>
 
                   <span className="contact-option-arrow">
-                    <ArrowUpRight size={19} />
+                    <HoverArrow size={19} />
                   </span>
                 </div>
 
@@ -274,14 +294,14 @@ export default function Contact() {
 
             <form
               className="contact-form"
-              onSubmit={(event) => event.preventDefault()}
+              onSubmit={send}
             >
               <div className="contact-form-row">
                 <label>
                   Full Name
                   <input
                     type="text"
-                    name="name"
+                    name="name" required
                     placeholder="Enter your full name"
                   />
                 </label>
@@ -290,7 +310,7 @@ export default function Contact() {
                   Email Address
                   <input
                     type="email"
-                    name="email"
+                    name="email" required
                     placeholder="Enter your email"
                   />
                 </label>
@@ -319,36 +339,32 @@ export default function Contact() {
               <label>
                 What service are you interested in?
                 <select name="service" defaultValue="">
-                  <option value="" disabled>
-                    Select a service
-                  </option>
-
-                  {projectTypes.map((type) => (
-                    <option value={type} key={type}>
-                      {type}
-                    </option>
+                  <option value="" disabled>{isLoading ? "Loading services..." : isError ? "Services unavailable" : "Select a service"}</option>
+                  {services.map((item) => (
+                    <option value={item._id} key={item._id}>{item.title}</option>
                   ))}
+                  <option value="other">Other</option>
                 </select>
               </label>
 
               <label>
                 Tell Us About Your Project
                 <textarea
-                  name="message"
+                  name="message" required maxLength={2000}
                   rows={5}
                   placeholder="Share your idea, goals and project requirements..."
                 />
               </label>
 
               <div className="contact-form-bottom">
-                <span>
+                <span role="status">
                   <ShieldCheck size={16} />
-                  Your project details are treated with care.
+                  {notice || "Your project details are treated with care."}
                 </span>
 
-                <button type="button" className="contact-submit-button">
-                  Send Enquiry
-                  <ArrowUpRight size={18} />
+                <button type="submit" disabled={sending} className="contact-submit-button">
+                  {sending ? "Sending..." : "Send Enquiry"}
+                  <HoverArrow size={18} />
                 </button>
               </div>
             </form>
@@ -377,7 +393,6 @@ export default function Contact() {
           <div className="contact-process-grid">
             {workSteps.map((step) => (
               <article className="contact-process-card" key={step.number}>
-                <span className="contact-process-number">{step.number}</span>
 
                 <div className="contact-process-line" />
 
@@ -409,7 +424,7 @@ export default function Contact() {
 
           <a href="#contact-form" className="contact-final-cta-button">
             Let's Talk
-            <ArrowUpRight size={19} />
+            <HoverArrow size={19} />
           </a>
 
           <div className="contact-cta-decoration">

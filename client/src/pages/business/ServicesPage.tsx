@@ -1,7 +1,8 @@
+import { CategoryVisual } from "../../components/ServiceVisual";
+import { ProjectMedia } from "../../components/CardMedia";
+import HoverArrow from "../../components/HoverArrow";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight,
-  ArrowUpRight,
   Code2,
   Megaphone,
   Video,
@@ -14,119 +15,13 @@ import {
   ShieldCheck,
   Sparkles,
   CheckCircle2,
-  HeartPulse,
-  TrendingUp,
 } from "lucide-react";
 import "./ServicesPage.css";
 
-const services = [
-  {
-    number: "01",
-    category: "DEVELOPMENT",
-    title: "Web Development",
-    description:
-      "We create modern, responsive and scalable websites and web applications designed to deliver performance, usability and business growth.",
-    icon: Code2,
-    path: "/services#web-development",
-    offerings: [
-      "Business Websites",
-      "Web Applications",
-      "E-commerce Websites",
-      "Landing Pages",
-      "Custom Dashboards",
-      "UI/UX Implementation",
-      "API & CMS Integration",
-      "Website Maintenance",
-    ],
-  },
-  {
-    number: "02",
-    category: "DIGITAL MARKETING",
-    title: "Social Media & Digital Marketing",
-    description:
-      "Grow your brand through strategic digital marketing, creative campaigns and data-driven solutions that improve visibility and engagement.",
-    icon: Megaphone,
-    path: "/services#social-media-marketing",
-    offerings: [
-      "Social Media Management",
-      "Search Engine Optimization",
-      "Local SEO",
-      "Meta Advertising",
-      "Google Advertising",
-      "Content Strategy",
-      "Creative Campaigns",
-      "Analytics & Reporting",
-    ],
-  },
-  {
-    number: "03",
-    category: "POST PRODUCTION",
-    title: "Video Editing",
-    description:
-      "Transform raw footage into engaging visual content with professional editing, motion graphics and storytelling for brands and creators.",
-    icon: Video,
-    path: "/services#video-editing",
-    offerings: [
-      "Social Media Reels",
-      "YouTube Video Editing",
-      "Cinematic Editing",
-      "Promotional Videos",
-      "Motion Graphics",
-      "Audio Editing",
-      "Color Grading",
-      "Subtitles & Captions",
-    ],
-  },
-  {
-    number: "04",
-    category: "CREATIVE DESIGN",
-    title: "Graphic Designing",
-    description:
-      "Build a memorable brand identity through thoughtful visual design, consistent branding and creative assets for digital and print.",
-    icon: Palette,
-    path: "/services#graphic-designing",
-    offerings: [
-      "Logo Design",
-      "Brand Identity Design",
-      "Brand Guidelines",
-      "Social Media Creatives",
-      "Marketing Collateral",
-      "Print Design",
-      "Advertising Creatives",
-      "Presentations & Typography",
-    ],
-  },
-];
+import { refreshContent, refreshServices, servicePath, useGetPortfolioQuery, useGetServicesQuery } from "../../services/baseApi";
 
-const projects = [
-  {
-    name: "CareConnect",
-    type: "Healthcare Platform",
-    category: "Web Development · UI/UX",
-    icon: HeartPulse,
-    className: "careconnect",
-    description:
-      "A digital healthcare experience focused on accessible and connected care.",
-  },
-  {
-    name: "Shree Labha",
-    type: "Mutual Fund Dashboard",
-    category: "Web Development · Data UI",
-    icon: TrendingUp,
-    className: "shree-labha",
-    description:
-      "A structured financial dashboard experience for investment insights.",
-  },
-  {
-    name: "Green Candle",
-    type: "Investment Platform",
-    category: "UI/UX · Frontend Development",
-    icon: BarChart3,
-    className: "green-candle",
-    description:
-      "A clean digital platform built around financial information and usability.",
-  },
-];
+const icons = { "web-development": Code2, "digital-marketing": Megaphone, "video-editing": Video, "graphic-design": Palette };
+
 
 const processSteps = [
   {
@@ -182,6 +77,9 @@ const outcomes = [
 ];
 
 function ServicesPage() {
+  const { data: services = [], isLoading, isError } = useGetServicesQuery(undefined, refreshServices);
+  const work = useGetPortfolioQuery(undefined, refreshContent);
+  const projects = (work.data || []).slice(0, 3);
   return (
     <main className="services-page">
       <div className="services-page-container">
@@ -205,14 +103,14 @@ function ServicesPage() {
 
             <div className="services-hero-actions">
               <a href="#all-services" className="services-primary-button">
-                Explore Services <ArrowUpRight size={18} />
+                Explore Services <HoverArrow size={18} />
               </a>
 
               <a
                 href="/contact#contact-form"
                 className="services-secondary-button"
               >
-                Start a Project <ArrowRight size={17} />
+                Start a Project <HoverArrow size={17} />
               </a>
             </div>
 
@@ -237,7 +135,7 @@ function ServicesPage() {
             <div className="services-hero-orbit orbit-one" />
             <div className="services-hero-orbit orbit-two" />
 
-            <div className="services-hero-main-card">
+            <a href="#all-services" className="services-hero-main-card" aria-label="Explore all services">
               <div className="services-hero-card-top">
                 <span className="services-hero-card-dot" />
                 <span>NEXCRAFT DIGITAL STUDIO</span>
@@ -254,15 +152,14 @@ function ServicesPage() {
                 <div className="services-screen-line" />
                 <div className="services-screen-bottom">
                   <span>Creative solutions for modern brands</span>
-                  <ArrowUpRight size={20} />
+                  <HoverArrow size={20} />
                 </div>
               </div>
 
               <div className="services-hero-card-footer">
                 <span>Ideas into impact.</span>
-                <span>01 — 04</span>
               </div>
-            </div>
+            </a>
 
             <div className="services-floating-icon floating-code">
               <Code2 size={24} />
@@ -298,26 +195,27 @@ function ServicesPage() {
           </div>
 
           <div className="services-grid">
+            {!services.length && <p>{isLoading ? "Loading services..." : isError ? "Services temporarily unavailable." : "No services available."}</p>}
             {services.map((service) => {
-              const Icon = service.icon;
+              const Icon = icons[service.category];
 
               return (
-                <article
+                <a
+                  href={servicePath(service)}
+                  aria-label={service.title}
                   className="services-card"
-                  key={service.number}
-                  id={service.path.split("#")[1]}
+                  key={service._id}
+                  id={service.slug}
                 >
                   <div className="services-card-top">
+                    <CategoryVisual category={service.category} />
                     <div className="services-card-icon">
                       <Icon size={25} strokeWidth={1.8} />
                     </div>
-                    <span className="services-card-number">
-                      {service.number}
-                    </span>
                   </div>
 
                   <span className="services-card-category">
-                    {service.category}
+                    {service.shortTitle || service.category.replaceAll("-", " ").toUpperCase()}
                   </span>
 
                   <h3>{service.title}</h3>
@@ -333,7 +231,7 @@ function ServicesPage() {
                   </span>
 
                   <ul className="services-card-offerings">
-                    {service.offerings.map((offering) => (
+                    {service.details.map((line) => line.split(" | ")[0]).map((offering) => (
                       <li key={offering}>
                         <CheckCircle2 size={14} />
                         <span>{offering}</span>
@@ -341,10 +239,10 @@ function ServicesPage() {
                     ))}
                   </ul>
 
-                  <a href={service.path} className="services-card-link">
-                    Explore Service <ArrowUpRight size={17} />
-                  </a>
-                </article>
+                  <span className="services-card-link">
+                    Explore Service <HoverArrow size={17} />
+                  </span>
+                </a>
               );
             })}
           </div>
@@ -369,53 +267,34 @@ function ServicesPage() {
             </div>
 
             <Link to="/portfolio" className="services-work-button">
-              View All Projects <ArrowUpRight size={18} />
+              View All Projects <HoverArrow size={18} />
             </Link>
           </div>
 
           <div className="services-project-grid">
-            {projects.map((project, index) => {
-              const Icon = project.icon;
-
+            {!projects.length && <p>{work.isLoading ? "Loading projects..." : work.isError ? "Projects temporarily unavailable." : "No projects published yet."}</p>}
+            {projects.map((project) => {
               return (
-                <article
-                  className={`services-project-card ${project.className}`}
-                  key={project.name}
+                <a
+                  href={`/portfolio/${encodeURIComponent(project.slug)}`}
+                  className="services-project-card"
+                  key={project.slug}
                 >
                   <div className="services-project-visual">
                     <div className="services-project-window">
-                      <div className="services-project-window-bar">
-                        <span />
-                        <span />
-                        <span />
-                      </div>
-
-                      <div className="services-project-window-content">
-                        <div className="services-project-symbol">
-                          <Icon size={index === 0 ? 35 : 32} />
-                        </div>
-                        <span className="services-project-brand">
-                          {project.name}
-                        </span>
-                        <div className="services-project-visual-lines">
-                          <span />
-                          <span />
-                          <span />
-                        </div>
-                      </div>
+                      <ProjectMedia project={project} />
                     </div>
-
-                    <span className="services-project-index">0{index + 1}</span>
                   </div>
 
                   <div className="services-project-info">
                     <div>
-                      <h3>{project.type}</h3>
+                      <h3>{project.title}</h3>
+                      {project.tagline && <p>{project.tagline}</p>}
                       <span>{project.category}</span>
                     </div>
-                    <ArrowUpRight size={20} />
+                    <HoverArrow size={20} />
                   </div>
-                </article>
+                </a>
               );
             })}
           </div>
@@ -448,7 +327,6 @@ function ServicesPage() {
                     <div className="services-process-icon">
                       <Icon size={25} />
                     </div>
-                    <span>{step.number}</span>
                   </div>
 
                   <h3>{step.title}</h3>

@@ -17,6 +17,8 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
+/* Section Header */
+
 .our-approach__header {
   margin-bottom: 28px;
 }
@@ -127,7 +129,7 @@
   align-items: stretch;
 }
 
-/* Image */
+/* Original Image Container - Skills Showcase */
 
 .our-approach__image {
   position: relative;
@@ -140,18 +142,7 @@
   background: rgba(49, 92, 255, 0.06);
 }
 
-.our-approach__image img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  display: block;
-  object-fit: cover;
-  object-position: center;
-}
-
-/* Philosophy content */
+/* Philosophy Content */
 
 .our-approach__why-content {
   min-width: 0;
@@ -187,6 +178,8 @@
   font-size: 12px;
   line-height: 1.55;
 }
+
+/* Philosophy Points */
 
 .our-approach__points {
   display: flex;
@@ -242,6 +235,8 @@
   line-height: 1.55;
 }
 
+/* Revision Note */
+
 .our-approach__note {
   margin: 17px 0 0;
   color: var(--color-text-muted);
@@ -276,7 +271,24 @@
   }
 
   .our-approach__process {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(145px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    padding-block: 6px;
     gap: 8px;
+  }
+
+  .our-approach__process::before {
+    display: none;
+  }
+
+  .approach-step {
+    scroll-snap-align: start;
   }
 
   .approach-step__description {
@@ -328,15 +340,6 @@
     font-size: 13px;
   }
 
-  .our-approach__process {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 22px;
-  }
-
-  .our-approach__process::before {
-    display: none;
-  }
-
   .approach-step__title {
     font-size: 15px;
   }
@@ -357,14 +360,6 @@
     min-height: 0;
     aspect-ratio: 16 / 9;
     border-radius: 15px;
-  }
-
-  .our-approach__image img {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    object-fit: cover;
-    object-position: center;
   }
 
   .our-approach__why-content {

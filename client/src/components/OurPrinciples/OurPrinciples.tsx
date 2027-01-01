@@ -1,3 +1,5 @@
+import { Users, Target, TrendingUp } from "lucide-react";
+import HoverArrow from "../HoverArrow";
 import "./OurPrinciples.css";
 
 const principles = [
@@ -6,21 +8,21 @@ const principles = [
     title: "Different Minds",
     description:
       "We believe different perspectives bring fresh ideas, creative thinking and better possibilities to every challenge.",
-    icon: "✳",
+    icon: Users,
   },
   {
     number: "02",
     title: "One Vision",
     description:
       "We bring creativity, strategy and technology together with one shared vision of building meaningful experiences.",
-    icon: "◎",
+    icon: Target,
   },
   {
     number: "03",
     title: "Make an Impact",
     description:
       "We focus on purposeful work that creates value, solves real problems and makes a lasting difference.",
-    icon: "↗",
+    icon: TrendingUp,
   },
 ];
 
@@ -51,12 +53,8 @@ function OurPrinciples() {
             >
               <div className="principle-card__top">
                 <div className="principle-card__icon">
-                  <span>{principle.icon}</span>
+                  <principle.icon size={24} aria-hidden="true" strokeWidth={1.7} />
                 </div>
-
-                <span className="principle-card__number">
-                  {principle.number}
-                </span>
               </div>
 
               <div className="principle-card__content">
@@ -68,7 +66,7 @@ function OurPrinciples() {
               </div>
 
               <span className="principle-card__arrow" aria-hidden="true">
-                ↗
+                <HoverArrow />
               </span>
             </article>
           ))}

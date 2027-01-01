@@ -1,38 +1,9 @@
+import { CategoryVisual } from "../ServiceVisual";
 import "./Services.css";
 
-const services = [
-  {
-    icon: "code",
-    title: "Web Development",
-    path: "/services/web-development",
-    description: "Modern, responsive and performance-focused web solutions.",
-    tags: ["Web Apps", "UI Integration", "Optimization"],
-  },
-  {
-    icon: "marketing",
-    title: "Digital Marketing",
-    path: "/services/social-media-marketing",
-    description:
-      "Build visibility, reach the right audience and grow your brand online.",
-    tags: ["Strategy", "Content", "Campaigns"],
-  },
-  {
-    icon: "video",
-    title: "Video Editing",
-    path: "/services/video-editing",
-    description:
-      "Engaging and impactful video content for your brand and platforms.",
-    tags: ["Editing", "Motion", "Short-form"],
-  },
-  {
-    icon: "design",
-    title: "Graphic Designing",
-    path: "/services/graphic-designing",
-    description:
-      "Visuals that communicate, represent and strengthen your brand.",
-    tags: ["Branding", "Social Media", "Creatives"],
-  },
-];
+import { refreshServices, servicePath, useGetServicesQuery } from "../../services/baseApi";
+
+const icons = { "web-development": "code", "digital-marketing": "marketing", "video-editing": "video", "graphic-design": "design" };
 
 function ServiceIcon({ type }: { type: string }) {
   const commonProps = {
@@ -84,6 +55,7 @@ function ServiceIcon({ type }: { type: string }) {
 }
 
 function Services() {
+  const { data: services = [], isLoading, isError } = useGetServicesQuery(undefined, refreshServices);
   return (
     <section className="services" id="services">
       <div className="services__container">
@@ -99,21 +71,19 @@ function Services() {
         </div>
 
         <div className="services__grid">
+          {!services.length && <p>{isLoading ? "Loading services..." : isError ? "Services temporarily unavailable." : "No services available."}</p>}
           {services.map((service, index) => (
             <a
-              href={service.path}
+              href={servicePath(service)}
               className="service-card"
-              key={service.title}
+              key={service._id}
               style={{ "--card-index": index } as React.CSSProperties}
             >
               <div className="service-card__top">
+                <CategoryVisual category={service.category} />
                 <div className="service-card__icon">
-                  <ServiceIcon type={service.icon} />
+                  <ServiceIcon type={icons[service.category]} />
                 </div>
-
-                <span className="service-card__number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
               </div>
 
               <h3 className="service-card__title">{service.title}</h3>
@@ -121,7 +91,7 @@ function Services() {
               <p className="service-card__description">{service.description}</p>
 
               <div className="service-card__tags">
-                {service.tags.map((tag) => (
+                {service.details.slice(0, 3).map((line) => line.split(" | ")[0]).map((tag) => (
                   <span className="service-card__tag" key={tag}>
                     {tag}
                   </span>

@@ -1,5 +1,6 @@
 .home-page {
   width: 100%;
+  overflow-wrap: anywhere;
   min-height: 100vh;
   padding: 14px;
   background: var(--color-bg);
@@ -41,4 +42,418 @@
     margin-top: 12px;
     border-radius: 18px;
   }
+
+  .home-page :is(.insights-hero, .portfolio-hero, .contact-hero) {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+  }
+
+  .home-page .principle-card {
+    padding-bottom: 36px;
+  }
+}
+
+/* The four service templates share the same artwork and card structure. */
+:is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) [class$="__breadcrumb"] {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+
+:is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) :is([class*="__card "], [class$="__card"], [class$="__process-card"]) {
+  min-height: min-content;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  :is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) [class$="__hero-art"] {
+    position: relative;
+    height: auto;
+    margin-top: 24px;
+  }
+
+  :is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) [class$="__hero"] {
+    min-height: auto;
+  }
+
+  :is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) :is([class*="__card "], [class$="__card"], [class$="__process-card"]) {
+    aspect-ratio: auto;
+  }
+}
+
+/* Short card collections use the existing grid as a touch scroll track. */
+@media (max-width: 600px) {
+  .home-page :is(.services__grid, .our-work__grid, .our-principles__grid,
+    .services-grid, .services-project-grid, .about-approach-grid,
+    .nxc-web__grid, .nxc-graphic__grid, .nxc-smm__grid, .nxc-video__grid):has(> :nth-child(2)) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(88%, 340px);
+    justify-content: start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    padding-block: 8px 14px;
+    margin-bottom: -14px;
+  }
+
+  :is(.service-card, .work-card, .principle-card, .services-card,
+    .services-project-card, .about-approach-grid > *, .nxc-web__grid > *,
+    .nxc-graphic__grid > *, .nxc-smm__grid > *, .nxc-video__grid > *) {
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 380px) {
+  .home-page :is(.hero__title, .about-hero h1, .services-hero h1,
+    .insights-hero-content h1, .contact-hero-content h1, .portfolio-hero-content h1,
+    [class$="__hero-copy"] h1) {
+    font-size: clamp(27px, 8.6vw, 33px);
+  }
+}
+
+/* Individual transforms keep the existing hover transforms intact. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-page :is(.service-card, .work-card, .principle-card) {
+    /* App triggers these on viewport entry instead of at page load. */
+    animation: none;
+  }
+
+  :is(.about-hero__content, .services-hero-content, .portfolio-hero-content,
+      .contact-hero-content, .insights-hero-content, [class$="__hero-copy"]) > * {
+    animation: nc-rise 700ms cubic-bezier(.19, 1, .32, 1) backwards;
+
+    &:nth-child(2) { animation-delay: 70ms; }
+    &:nth-child(3) { animation-delay: 140ms; }
+    &:nth-child(n+4) { animation-delay: 210ms; }
+  }
+
+  :is(.about-visual--hero, .services-hero-visual, .portfolio-hero-visual,
+      .contact-hero-visual, .insights-hero-visual, [class$="__hero-art"]) {
+    animation: nc-unfold 900ms 100ms cubic-bezier(.19, 1, .32, 1) backwards;
+  }
+
+  :is(.services-floating-icon, .portfolio-floating-icon, .insights-floating-icon,
+      .contact-floating-icon, [class$="__art-icon"]) {
+    animation: nc-drift 5.6s ease-in-out infinite;
+
+    &:nth-child(even) {
+      animation-duration: 6.8s;
+      animation-delay: -2.4s;
+    }
+  }
+
+  .faq-item__answer-wrapper:not([hidden]) .faq-item__answer,
+  .insights-subscription-message {
+    animation: nc-answer 340ms cubic-bezier(.2, .75, .3, 1);
+  }
+
+  .faq-item--active .faq-item__icon {
+    animation: nc-turn 380ms cubic-bezier(.2, .85, .32, 1.25);
+  }
+
+  .home-page :is(.faq__contact-button, .footer__cta-button, .contact-submit-button,
+      .insights-category, .portfolio-filter, .nxc-card-slider__btn,
+      [class$="-primary-btn"], [class$="-secondary-btn"],
+      [class$="-primary-button"], [class$="-secondary-button"]):active {
+    scale: .96;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .service-card:hover .service-card__icon,
+  .principle-card:hover .principle-card__icon,
+  .approach-step:hover .approach-step__icon,
+  .services-card:hover .services-card-icon,
+  .contact-option-card:hover .contact-option-icon,
+  .portfolio-process-card:hover .portfolio-process-icon,
+  .portfolio-impact-card:hover .portfolio-impact-icon,
+  .services-outcome-item:hover .services-outcome-icon {
+    animation: nc-pop 540ms cubic-bezier(.22, .8, .28, 1);
+  }
+
+  :is(.insights-article-card, .portfolio-project-card, .services-project-card,
+      .about-mini-card, .testimonial-highlight, .approach-point):hover {
+    animation: nc-lift 560ms cubic-bezier(.16, .78, .36, 1);
+  }
+}
+
+@keyframes nc-rise {
+  from { opacity: 0; translate: 0 20px; }
+}
+
+@keyframes nc-unfold {
+  from { opacity: 0; scale: .9; rotate: -3deg; translate: 0 16px; }
+}
+
+@keyframes nc-drift {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -7px; }
+}
+
+@keyframes nc-answer {
+  from { opacity: 0; translate: 0 -6px; }
+}
+
+@keyframes nc-turn {
+  from { rotate: -90deg; }
+}
+
+@keyframes nc-pop {
+  35% { scale: 1.12; rotate: -8deg; }
+  68% { scale: .98; rotate: 3deg; }
+}
+
+@keyframes nc-lift {
+  42% { translate: 0 -3px; scale: 1.012; }
+}
+
+/* The chevron extends into an arrow without moving its surrounding label. */
+svg.nc-arrow {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+  overflow: visible;
+  --arrow-ease: cubic-bezier(.215, .61, .355, 1);
+}
+
+.nc-arrow-line {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nc-arrow-line { transition: opacity 180ms var(--arrow-ease); }
+  .nc-arrow-tip { transition: transform 200ms var(--arrow-ease); }
+}
+
+:is(a, button:enabled, article, .contact-visual-card, .services-hero-main-card):is(:hover, :focus-visible, :active) .nc-arrow-line {
+  opacity: 1;
+}
+
+:is(a, button:enabled, article, .contact-visual-card, .services-hero-main-card):is(:hover, :focus-visible, :active) .nc-arrow-tip {
+  transform: translateX(2.5px);
+}
+
+/* Retire the old diagonal movement on the arrow wrappers. */
+.home-page :is(.navbar__cta, .navbar-mega__service, .navbar-page-dropdown__link, .our-work__view-all):hover span:has(> .nc-arrow),
+.home-page :is(.work-card__arrow, .principle-card__arrow, .about-capability-arrow) {
+  transform: none;
+  opacity: 1;
+}
+
+/* Published privacy policy */
+.insights-page.privacy-page {
+  --policy-gap: 16px;
+  overflow: visible;
+}
+
+.privacy-page .privacy-hero {
+  grid-template-columns: minmax(0, 2fr) 1fr;
+  padding: clamp(24px, 3vw, 48px);
+}
+
+.privacy-hero .insights-hero-content {
+  max-width: 80ch;
+}
+
+.privacy-page svg {
+  flex-shrink: 0;
+}
+
+.privacy-date,
+.privacy-index h2,
+.privacy-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.privacy-date {
+  margin: 14px 0 18px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.privacy-seal {
+  position: relative;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  aspect-ratio: 1;
+  color: var(--color-primary);
+  border: 1px solid rgba(49, 92, 255, .18);
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff90, #b4d2ff55);
+}
+
+.privacy-seal::before {
+  content: "";
+  position: absolute;
+  inset: -22px;
+  border: 1px dashed rgba(49, 92, 255, .22);
+  border-radius: 50%;
+}
+
+.privacy-seal svg {
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid white;
+  background: linear-gradient(145deg, white, #e4efff);
+  box-shadow: 0 12px 32px #315cff20;
+}
+
+.privacy-seal svg:first-child {
+  width: 128px;
+  height: 128px;
+  padding: 19px;
+  border-radius: 36px;
+  color: white;
+  background: var(--gradient-primary);
+  box-shadow: var(--shadow-blue);
+}
+
+.privacy-seal svg:nth-child(2) { position: absolute; top: 4%; right: 0; }
+.privacy-seal svg:last-child { position: absolute; bottom: 5%; left: -4%; }
+
+.privacy-layout,
+.privacy-sections {
+  display: grid;
+  gap: var(--policy-gap);
+  min-width: 0;
+}
+
+.privacy-layout {
+  grid-template-columns: minmax(260px, 27%) minmax(0, 1fr);
+  align-items: start;
+  max-width: 1280px;
+  margin: var(--policy-gap) auto 0;
+}
+
+.privacy-index {
+  position: sticky;
+  top: 116px;
+  max-height: calc(100dvh - 132px);
+  overflow-y: auto;
+  padding: 22px 14px;
+  scrollbar-width: thin;
+}
+
+.privacy-index details { display: none; }
+
+.privacy-index h2,
+.privacy-index summary {
+  margin: 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.privacy-index nav { margin-top: 12px; }
+
+.privacy-index a {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.privacy-index a:hover,
+.privacy-index a:focus-visible {
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+}
+
+.privacy-index span,
+.privacy-index svg,
+.privacy-card h2 svg,
+.privacy-date svg,
+.privacy-copy li::marker {
+  color: var(--color-primary);
+}
+
+.privacy-index span {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.privacy-index a:has(svg) {
+  align-items: center;
+  border-top: 1px solid var(--color-border);
+  margin-top: 6px;
+}
+
+.privacy-card {
+  scroll-margin-top: 34px;
+  padding: clamp(24px, 2.6vw, 40px);
+  background: var(--color-bg-card);
+}
+
+.privacy-card:target { border-color: var(--color-accent); }
+
+.privacy-card h2 {
+  margin: 0 0 18px;
+  font-size: clamp(21px, 2vw, 28px);
+  letter-spacing: -.035em;
+  line-height: 1.22;
+  font-weight: 800;
+}
+
+.privacy-card h2 span {
+  flex: none;
+  padding: 9px;
+  border-radius: 12px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-hover);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.privacy-copy {
+  display: grid;
+  gap: 14px;
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.privacy-copy :is(p, ul) { margin: 0; }
+.privacy-copy ul { padding-left: 1.3em; list-style: disc; }
+.privacy-copy li { padding-left: 5px; }
+.privacy-copy li + li { margin-top: 6px; }
+
+.privacy-contact {
+  background: radial-gradient(circle at 95% 80%, #bad6ff91, transparent 55%), var(--color-bg-card);
+}
+
+.privacy-contact .insights-primary-btn {
+  max-width: 100%;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .privacy-layout { grid-template-columns: minmax(0, 1fr); }
+  .privacy-index { position: static; max-height: none; padding: 16px 10px; }
+  .privacy-index > :is(nav, h2) { display: none; }
+  .privacy-index details { display: block; }
+  .privacy-index summary { cursor: pointer; }
+}
+
+@media (max-width: 768px) {
+  .privacy-page .privacy-hero,
+  .privacy-card { padding: 22px 18px; }
+  .privacy-page .privacy-hero { grid-template-columns: minmax(0, 1fr); }
+  .privacy-seal { display: none; }
+  .privacy-copy { font-size: 15px; gap: 12px; line-height: 1.65; }
+  .privacy-contact .insights-primary-btn { font-size: 13px; padding: 10px; }
 }

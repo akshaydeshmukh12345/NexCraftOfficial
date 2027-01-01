@@ -1,33 +1,43 @@
+import {
+  Search,
+  ListChecks,
+  Sparkles,
+  Pencil,
+  PackageCheck,
+} from "lucide-react";
+
+import SkillsShowcase from "./SkillsShowcase/SkillsShowcase";
+
 import "./OurApproach.css";
 
 const processSteps = [
   {
     number: "01",
-    icon: "◎",
+    icon: Search,
     title: "Discover",
     description: "Understand the client's goals and requirements.",
   },
   {
     number: "02",
-    icon: "▤",
+    icon: ListChecks,
     title: "Plan",
     description: "Define the project scope and creative direction.",
   },
   {
     number: "03",
-    icon: "✧",
+    icon: Sparkles,
     title: "Create",
     description: "Design, develop and produce the agreed deliverables.",
   },
   {
     number: "04",
-    icon: "✎",
+    icon: Pencil,
     title: "Refine",
     description: "Review feedback and make agreed revisions.",
   },
   {
     number: "05",
-    icon: "↗",
+    icon: PackageCheck,
     title: "Deliver",
     description: "Complete and hand over the approved work.",
   },
@@ -75,10 +85,8 @@ function OurApproach() {
           {processSteps.map((step) => (
             <article className="approach-step" key={step.number}>
               <div className="approach-step__icon">
-                <span>{step.icon}</span>
+                <step.icon size={23} aria-hidden="true" strokeWidth={1.7} />
               </div>
-
-              <span className="approach-step__number">{step.number}</span>
 
               <h3 className="approach-step__title">{step.title}</h3>
 
@@ -87,13 +95,10 @@ function OurApproach() {
           ))}
         </div>
 
+        {/* Original image container - now contains the 4-scene showcase */}
         <div className="our-approach__why">
           <div className="our-approach__image">
-            <img
-              src="/images/nexcraft-digital-visual.webp"
-              alt="Abstract blue glass digital technology interface representing NexCraft"
-              loading="lazy"
-            />
+            <SkillsShowcase />
           </div>
 
           <div className="our-approach__why-content">
@@ -108,8 +113,6 @@ function OurApproach() {
             <div className="our-approach__points">
               {approachPoints.map((point) => (
                 <article className="approach-point" key={point.number}>
-                  <span className="approach-point__number">{point.number}</span>
-
                   <div className="approach-point__content">
                     <span className="approach-point__label">{point.label}</span>
 

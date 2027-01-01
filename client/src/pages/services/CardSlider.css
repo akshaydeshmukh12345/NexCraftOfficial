@@ -1,9 +1,14 @@
 /* SHARED CARD SLIDER (prevents 5+ card grids from wrapping) */
 
 .nxc-card-slider {
+  min-width: 0;
   width: 100%;
   max-width: 1248px;
   margin: 0 auto;
+}
+
+.nxc-card-slider__controls[hidden] {
+  display: none;
 }
 
 .nxc-card-slider__controls {
@@ -52,6 +57,9 @@
 }
 
 .nxc-card-slider__track {
+  position: relative;
+  min-width: 0;
+  overscroll-behavior-x: contain;
   display: flex;
   gap: 16px;
 
@@ -79,12 +87,27 @@
 }
 
 .nxc-card-slider__track > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 0 0 calc((100% - 48px) / 4);
   width: calc((100% - 48px) / 4);
   max-width: 300px;
 
   scroll-snap-align: start;
   scroll-snap-stop: always;
+}
+
+/* Keep the original four-item desktop grid while smaller screens slide. */
+@media (min-width: 801px) {
+  :is(.portfolio-project-slider, .insights-articles-slider) .nxc-card-slider__track:has(> :nth-child(4):last-child) {
+    flex-wrap: wrap;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nxc-card-slider__track { scroll-behavior: auto; }
 }
 
 /* COMPACT SLIDER: 5 visible on desktop for simple cards */

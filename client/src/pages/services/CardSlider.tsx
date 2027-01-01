@@ -1,6 +1,6 @@
+import HoverArrow from "../../components/HoverArrow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import "./CardSlider.css";
 
 type CardSliderProps = {
@@ -38,15 +38,12 @@ export default function CardSlider({
 
     const resizeObserver = new ResizeObserver(updateControls);
     resizeObserver.observe(track);
+    Array.from(track.children).forEach(child => resizeObserver.observe(child));
 
     return () => {
       track.removeEventListener("scroll", updateControls);
       resizeObserver.disconnect();
     };
-  }, [updateControls]);
-
-  useEffect(() => {
-    updateControls();
   }, [children, updateControls]);
 
   const move = (direction: -1 | 1) => {
@@ -56,10 +53,11 @@ export default function CardSlider({
     const card = track.firstElementChild as HTMLElement | null;
     if (!card) return;
 
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-    const step = card.getBoundingClientRect().width + gap;
+    const next = card.nextElementSibling as HTMLElement | null;
+    if (!next) return;
+    const step = next.offsetLeft - card.offsetLeft;
 
-    track.scrollBy({ left: direction * step, behavior: "smooth" });
+    track.scrollBy({ left: direction * step, behavior: "auto" });
   };
 
   const sliderClassName = [
@@ -72,7 +70,7 @@ export default function CardSlider({
 
   return (
     <div className={sliderClassName}>
-      <div className="nxc-card-slider__controls">
+      <div className="nxc-card-slider__controls" hidden={!canPrev && !canNext}>
         <button
           type="button"
           className="nxc-card-slider__btn"
@@ -80,7 +78,7 @@ export default function CardSlider({
           disabled={!canPrev}
           aria-label={`Previous ${label}`}
         >
-          <ArrowLeft size={18} />
+          <HoverArrow direction="left" size={18} />
         </button>
 
         <button
@@ -90,7 +88,7 @@ export default function CardSlider({
           disabled={!canNext}
           aria-label={`Next ${label}`}
         >
-          <ArrowRight size={18} />
+          <HoverArrow size={18} />
         </button>
       </div>
 
@@ -99,7 +97,7 @@ export default function CardSlider({
         ref={trackRef}
         role="group"
         aria-label={label}
-        tabIndex={0}
+        tabIndex={canPrev || canNext ? 0 : -1}
       >
         {children}
       </div>

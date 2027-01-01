@@ -96,6 +96,7 @@
 /* Project Grid */
 
 .our-work__grid {
+  grid-auto-rows: 1fr;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -140,7 +141,7 @@
 .work-card__image-wrapper {
   position: relative;
   width: 100%;
-  height: 155px;
+  aspect-ratio: 16 / 10;
   flex-shrink: 0;
   margin-bottom: 17px;
   overflow: hidden;
@@ -153,6 +154,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 30%;
   transition: transform 0.5s ease;
 }
 
@@ -214,6 +216,7 @@
 
 .work-card__notice {
   margin-top: auto;
+  padding-right: 24px;
   padding-top: 8px;
   color: var(--color-text-muted);
   font-size: 10px;
@@ -270,10 +273,6 @@
   .work-card {
     padding: 12px;
     min-height: 285px;
-  }
-
-  .work-card__image-wrapper {
-    height: 135px;
   }
 
   .work-card__title {
@@ -351,7 +350,6 @@
   }
 
   .work-card__image-wrapper {
-    height: 155px;
     margin-bottom: 13px;
   }
 

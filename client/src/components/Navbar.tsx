@@ -1,5 +1,7 @@
+import HoverArrow from "./HoverArrow";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { CodeXml, Megaphone, CirclePlay, Palette } from "lucide-react";
 import "./Navbar.css";
 
 const navigationLinks = [
@@ -16,7 +18,7 @@ const serviceLinks = [
     number: "01",
     label: "Web Development",
     href: "/services/web-development",
-    short: "WD",
+    icon: CodeXml,
     subServices: [
       "Business Websites",
       "Web Applications",
@@ -33,7 +35,7 @@ const serviceLinks = [
     number: "02",
     label: "Digital Marketing",
     href: "/services/social-media-marketing",
-    short: "DM",
+    icon: Megaphone,
     subServices: [
       "Social Media Management",
       "Search Engine Optimization",
@@ -50,7 +52,7 @@ const serviceLinks = [
     number: "03",
     label: "Video Editing",
     href: "/services/video-editing",
-    short: "VE",
+    icon: CirclePlay,
     subServices: [
       "Social Media Reels",
       "YouTube Video Editing",
@@ -67,7 +69,7 @@ const serviceLinks = [
     number: "04",
     label: "Graphic Design",
     href: "/services/graphic-designing",
-    short: "GD",
+    icon: Palette,
     subServices: [
       "Logo Design",
       "Brand Identity",
@@ -200,7 +202,7 @@ function PageDropdown({ menu, closeMenu }: PageDropdownProps) {
                 <small>{item.description}</small>
               </span>
 
-              <span className="navbar-page-dropdown__arrow">↗</span>
+              <span className="navbar-page-dropdown__arrow"><HoverArrow /></span>
             </Link>
           ))}
         </div>
@@ -350,7 +352,7 @@ export default function Navbar() {
                     className="navbar-mega__all"
                     onClick={closeMenu}
                   >
-                    View all services <span>↗</span>
+                    View all services <span><HoverArrow /></span>
                   </Link>
                 </div>
 
@@ -367,7 +369,7 @@ export default function Navbar() {
                         onClick={closeMenu}
                       >
                         <span className="navbar-mega__icon">
-                          {service.short}
+                          <service.icon size="1.8em" aria-hidden="true" />
                         </span>
 
                         <span className="navbar-mega__service-info">
@@ -377,7 +379,7 @@ export default function Navbar() {
                           <strong>{service.label}</strong>
                         </span>
 
-                        <span className="navbar-mega__arrow">↗</span>
+                        <span className="navbar-mega__arrow"><HoverArrow /></span>
                       </Link>
 
                       <ul className="navbar-mega__sublist">
@@ -397,7 +399,7 @@ export default function Navbar() {
                 <div className="navbar-mega__footer">
                   <span>Creative. Technical. Strategic.</span>
                   <Link to="/contact" onClick={closeMenu}>
-                    Start a project <span>↗</span>
+                    Start a project <span><HoverArrow /></span>
                   </Link>
                 </div>
               </div>
@@ -459,7 +461,7 @@ export default function Navbar() {
 
         <Link to="/contact" className="navbar__cta" onClick={closeMenu}>
           Let's Talk
-          <span aria-hidden="true">↗</span>
+          <span aria-hidden="true"><HoverArrow /></span>
         </Link>
 
         <button

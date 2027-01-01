@@ -1,10 +1,11 @@
+import HoverArrow from "../HoverArrow";
 import { motion } from "motion/react";
 import "./Hero.css";
 
 const stats = [
-  { value: "50+", label: "Projects Delivered" },
-  { value: "30+", label: "Happy Clients" },
-  { value: "10+", label: "Industries Served" },
+  { value: "End-to-End", label: "Digital Solutions" },
+  { value: "Design-Led", label: "Approach" },
+  { value: "Technology", label: "Focused" },
 ];
 
 const containerVariants = {
@@ -71,7 +72,7 @@ export default function Hero() {
               }}
               whileTap={{ scale: 0.97 }}
             >
-              Explore Our Work <span>↗</span>
+              Explore Our Work <span><HoverArrow /></span>
             </motion.a>
 
             <motion.a

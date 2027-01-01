@@ -1,27 +1,10 @@
+import HoverArrow from "../HoverArrow";
 import "./Testimonials.css";
 
-const testimonialHighlights = [
-  {
-    number: "01",
-    title: "Real experiences",
-    description:
-      "Feedback from people who have experienced working with NexCraft.",
-  },
-  {
-    number: "02",
-    title: "Honest perspectives",
-    description:
-      "Different perspectives that help us understand what we do well.",
-  },
-  {
-    number: "03",
-    title: "Continuous growth",
-    description:
-      "Every collaboration gives us an opportunity to learn and improve.",
-  },
-];
+import { refreshContent, useGetTestimonialsQuery } from "../../services/baseApi";
 
 function Testimonials() {
+  const { data: reviews = [], isLoading, isError } = useGetTestimonialsQuery(undefined, refreshContent);
   return (
     <section className="testimonials" id="testimonials">
       <div className="testimonials__container">
@@ -53,27 +36,24 @@ function Testimonials() {
             </p>
 
             <span className="testimonials__status">
-              Feedback showcase in progress
+              {reviews.length ? reviews[0].name : isLoading ? "Loading reviews..." : isError ? "Reviews temporarily unavailable." : "Feedback showcase in progress"}
             </span>
           </div>
 
           <div className="testimonials__highlights">
-            {testimonialHighlights.map((item) => (
-              <article className="testimonial-highlight" key={item.number}>
-                <span className="testimonial-highlight__number">
-                  {item.number}
-                </span>
+            {reviews.map((item) => (
+              <article className="testimonial-highlight" key={item._id}>
 
                 <div className="testimonial-highlight__content">
-                  <h4>{item.title}</h4>
-                  <p>{item.description}</p>
+                  <h4>{[item.name, item.title, item.company].filter(Boolean).join(" · ")}</h4>
+                  <p>{item.content}</p>
                 </div>
 
                 <span
                   className="testimonial-highlight__arrow"
                   aria-hidden="true"
                 >
-                  ↗
+                  <HoverArrow />
                 </span>
               </article>
             ))}
