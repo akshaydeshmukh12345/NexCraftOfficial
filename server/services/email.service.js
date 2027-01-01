@@ -117,6 +117,14 @@ async function sendMessage(message) {
   }
 }
 
+export function sendNewsletterConfirmation(email) {
+  return sendMessage({
+    to: email,
+    subject: "NexCraft Insights subscription",
+    text: "Thank you for subscribing to NexCraft Insights.",
+  });
+}
+
 export async function sendSignupOtpEmail({ email, otp, expiresAt }) {
   return sendMessage({
     to: email,

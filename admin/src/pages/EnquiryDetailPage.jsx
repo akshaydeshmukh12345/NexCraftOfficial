@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,7 +19,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { adminApi } from "../api";
+import { adminApi, allPages } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import useAdminMutation from "../hooks/useAdminMutation";
 import {
@@ -47,7 +49,7 @@ const BRIEF_FIELDS = [
   ["targetAudience", "Target audience"],
 ];
 
-function EditEnquiryModal({ open, onClose, enquiry, onSave }) {
+function EditEnquiryModal({ open, onClose, enquiry, onSave, mutation }) {
   const [form, setForm] = useState({});
 
   useEffect(() => {
@@ -81,19 +83,20 @@ function EditEnquiryModal({ open, onClose, enquiry, onSave }) {
       open={open}
       onClose={onClose}
       title="Edit enquiry details"
-      description="The API does not expose an enquiry-detail update route, so these changes are kept as a local edit overlay in this browser."
+      description="Save changes to the enquiry record."
       size="wide"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="edit-enquiry-form">
-            Save local edit
+          <Button type="submit" form="edit-enquiry-form" disabled={mutation.pending}>
+            Save changes
           </Button>
         </>
       }
     >
+      {mutation.error && <Notice tone="danger">{mutation.error}</Notice>}
       <form id="edit-enquiry-form" className="form-grid" onSubmit={submit}>
         <Field label="Client name" required>
           <input name="clientName" value={form.clientName || ""} onChange={update} required maxLength={150} />
@@ -208,7 +211,6 @@ export default function EnquiryDetailPage() {
     enquiryMeta,
     enquiryEdits,
     setEnquiryMeta,
-    setEnquiryEdit,
     addEnquiryNoteLog,
     addFollowUp,
     recordEnquiryStatus,
@@ -228,7 +230,7 @@ export default function EnquiryDetailPage() {
   const loader = useCallback(async () => {
     const [result, services, clientsResult, teamResult, projectsResult] = await Promise.all([
       adminApi.enquiry(id),
-      adminApi.services({ limit: 100 }).catch(() => ({ data: [] })),
+      allPages(adminApi.services).catch(() => ({ data: [] })),
       adminApi.clients({ page: 1, limit: 100, sort: "name" }).catch(() => ({ data: [] })),
       adminApi.team({ page: 1, limit: 100, sort: "name" }).catch(() => ({ data: [] })),
       adminApi
@@ -261,8 +263,13 @@ export default function EnquiryDetailPage() {
     statusHistory: [],
     notesLog: [],
   };
-  const edits = enquiryEdits[id] || {};
-  const merged = useMemo(() => ({ ...(enquiry || {}), ...edits }), [enquiry, edits]);
+  const canEdit = hasPermission(getAdminUser(), ADMIN_PERMISSION.enquiriesUpdate);
+  const canConvert = canEdit && hasPermission(getAdminUser(), ADMIN_PERMISSION.projectsWrite)
+    && hasPermission(getAdminUser(), ADMIN_PERMISSION.clientsWrite);
+  const editMutation = useAdminMutation();
+  const edits = enquiryEdits[id];
+  const merged = enquiry || {};
+  const [initialEdit, setInitialEdit] = useState({});
   const stage = findStage(ENQUIRY_STAGES, merged.status);
   const services = (merged.selectedServices || [])
     .map((serviceId) => serviceMap[serviceId])
@@ -354,10 +361,13 @@ export default function EnquiryDetailPage() {
     setEnquiryMeta(id, { assignee: value });
   }
 
-  function saveLocalEdit(form) {
-    setEnquiryEdit(id, form);
-    setEditOpen(false);
-    setLocalNotice("Enquiry details updated as a local overlay.");
+  async function saveEdit(form) {
+    const result = await editMutation.run(() => adminApi.updateEnquiry(id, form));
+    if (result.ok) {
+      setEditOpen(false);
+      setLocalNotice("Enquiry details saved.");
+      reload();
+    }
   }
 
   async function convertEnquiry({ name, clientName, budget }) {
@@ -499,17 +509,22 @@ export default function EnquiryDetailPage() {
 
         <div className="detail-hero-actions">
           <StatusPill status={stage.tone} label={stage.label} />
-          {Object.keys(edits).length > 0 && <LocalBadge label="Locally edited" />}
+          {edits && <LocalBadge label="Local draft available" />}
           {convertedProject ? (
             <Button to={`/projects/${convertedProject.id}`} variant="ghost" icon={FolderKanban}>
               Open project
             </Button>
           ) : (
-            <Button variant="gold" icon={FolderKanban} onClick={() => setConvertOpen(true)}>
+            <Button variant="gold" icon={FolderKanban} disabled={!canConvert} onClick={() => setConvertOpen(true)}>
               Convert to project
             </Button>
           )}
-          <Button variant="ghost" icon={Pencil} onClick={() => setEditOpen(true)}>
+          <Button variant="ghost" icon={Pencil} disabled={!canEdit} onClick={() => {
+            editMutation.reset();
+            const restore = edits && window.confirm("Load the previous local draft instead of the current saved details?");
+            setInitialEdit(restore ? { ...enquiry, ...edits } : enquiry);
+            setEditOpen(true);
+          }}>
             Edit details
           </Button>
         </div>
@@ -532,7 +547,7 @@ export default function EnquiryDetailPage() {
                 .filter(Boolean)
                 .join(" ")}
               onClick={() => changeStage(option.id)}
-              disabled={statusMutation.pending}
+              disabled={!canEdit || statusMutation.pending}
               title={option.hint}
             >
               <span className="stage-step-dot">
@@ -554,7 +569,7 @@ export default function EnquiryDetailPage() {
                 <header className="panel-head">
                   <div>
                     <h2>Project brief</h2>
-                    <p>Exactly what the client submitted, with local edits merged in.</p>
+                    <p>Current enquiry details.</p>
                   </div>
                 </header>
                 <div className="panel-body">
@@ -646,7 +661,7 @@ export default function EnquiryDetailPage() {
                     <Button variant="ghost" onClick={() => setNotesDraft(enquiry.adminNotes || "")}>
                       Reset
                     </Button>
-                    <Button onClick={saveServerNotes} disabled={notesMutation.pending}>
+                    <Button onClick={saveServerNotes} disabled={!canEdit || notesMutation.pending}>
                       {notesMutation.pending ? "Saving…" : "Save to enquiry"}
                     </Button>
                   </div>
@@ -828,7 +843,7 @@ export default function EnquiryDetailPage() {
               <select
                 value={merged.status}
                 onChange={(event) => changeStage(event.target.value)}
-                disabled={statusMutation.pending}
+                disabled={!canEdit || statusMutation.pending}
               >
                 {ENQUIRY_STAGES.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -914,7 +929,7 @@ export default function EnquiryDetailPage() {
                   Not in the client directory yet. Converting the enquiry creates one
                   automatically.
                 </p>
-                <Button variant="ghost" size="sm" icon={Plus} onClick={() => setConvertOpen(true)}>
+                <Button variant="ghost" size="sm" icon={Plus} disabled={!canConvert} onClick={() => setConvertOpen(true)}>
                   Create client via project
                 </Button>
               </>
@@ -949,7 +964,7 @@ export default function EnquiryDetailPage() {
             <div className="quote-preview" style={{ marginTop: 12, padding: 14 }}>
               <p className="subtle" style={{ margin: 0 }}>
                 Enquiry details and internal notes write through the existing API.
-                Assignment, follow-ups, local edits and the working-note log are stored
+                Assignment, follow-ups and the working-note log are stored
                 in this browser.
               </p>
             </div>
@@ -960,8 +975,9 @@ export default function EnquiryDetailPage() {
       <EditEnquiryModal
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        enquiry={merged}
-        onSave={saveLocalEdit}
+        enquiry={initialEdit}
+        mutation={editMutation}
+        onSave={saveEdit}
       />
 
       <ConvertModal

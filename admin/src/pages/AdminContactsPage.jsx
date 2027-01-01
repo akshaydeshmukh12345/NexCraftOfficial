@@ -1,3 +1,5 @@
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -10,11 +12,12 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { adminApi } from "../api";
+import { adminApi, allPages } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import useAdminMutation from "../hooks/useAdminMutation";
 import {
   AdminState,
+  AdminPagination,
   Button,
   Drawer,
   EmptyState,
@@ -115,7 +118,32 @@ function ContactDetail({ message, onClose, onStatus, pending }) {
   );
 }
 
+function Subscribers() {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const load = useCallback(() => adminApi.subscribers({ page, search, limit: PAGE_SIZE }), [page, search]);
+  const { data, loading, error, reload } = useAdminData(load);
+  return <>
+    <label className="search-field">
+      <Search size={15} />
+      <input type="search" placeholder="Search subscribers" value={search}
+        onChange={(event) => { setPage(1); setSearch(event.target.value); }} />
+    </label>
+    <AdminState loading={loading} error={error} onRetry={reload}>
+      <table className="data-table">
+        <thead><tr><th>Email</th><th>Subscribed</th></tr></thead>
+        <tbody>{data?.data.map((row) => <tr key={row._id}>
+          <td>{row.email}</td><td>{formatDate(row.createdAt)}</td>
+        </tr>)}</tbody>
+      </table>
+      {!data?.total && <p>No subscribers found.</p>}
+      <AdminPagination page={page} pages={data?.pages || 1} total={data?.total || 0} onChange={setPage} />
+    </AdminState>
+  </>;
+}
+
 export default function AdminContactsPage() {
+  const [showSubscribers, setShowSubscribers] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("newest");
@@ -125,7 +153,7 @@ export default function AdminContactsPage() {
   const mutation = useAdminMutation();
 
   const loader = useCallback(async () => {
-    const result = await adminApi.contacts({ limit: 100 });
+    const result = await allPages(adminApi.contacts);
     return { total: result.total ?? 0, messages: result.data || [] };
   }, []);
 
@@ -211,12 +239,16 @@ export default function AdminContactsPage() {
             <span>{counts.new || 0} unread</span>
           </>
         }
-        actions={
+        actions={<>
+          <Button variant="ghost" onClick={() => setShowSubscribers(true)}>Newsletter</Button>
           <Button variant="ghost" icon={Download} onClick={handleExport} disabled={filtered.length === 0}>
             Export CSV
           </Button>
-        }
+        </>}
       />
+      <Drawer open={showSubscribers} onClose={() => setShowSubscribers(false)} title="Newsletter subscribers">
+        {showSubscribers && <Subscribers />}
+      </Drawer>
 
       {exported && (
         <div style={{ marginBottom: 14 }}>
@@ -237,7 +269,7 @@ export default function AdminContactsPage() {
             <span className="kpi-icon"><MessageSquare size={15} /></span>
           </div>
           <strong className="kpi-value">{messages.length}</strong>
-          <span className="kpi-hint">Latest 100 loaded</span>
+          <span className="kpi-hint">All messages</span>
         </div>
         <div className="kpi kpi--amber">
           <div className="kpi-top">
@@ -400,7 +432,7 @@ export default function AdminContactsPage() {
         message={selected}
         onClose={() => setSelectedId(null)}
         onStatus={changeStatus}
-        pending={mutation.pending}
+        pending={mutation.pending || !hasPermission(getAdminUser(), ADMIN_PERMISSION.contactsUpdate)}
       />
     </AdminState>
   );

@@ -142,13 +142,12 @@ const enquirySchema = new Schema(
 );
 
 // Generate unique reference ID before saving
-enquirySchema.pre("save", async function (next) {
+enquirySchema.pre("save", function assignReference() {
   if (!this.referenceId) {
     const timestamp = Date.now().toString(36);
     const random = Math.random().toString(36).substring(2, 8);
     this.referenceId = `NC-${timestamp}${random.toUpperCase()}`;
   }
-  next();
 });
 
 // Indexes for common queries.

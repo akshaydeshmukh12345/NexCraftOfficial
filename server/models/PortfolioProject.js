@@ -33,6 +33,13 @@ const portfolioProjectSchema = new Schema(
       trim: true,
     },
 
+    liveUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+      default: "",
+    },
+
     // Project description
     description: {
       type: String,

@@ -101,7 +101,7 @@ function validateForm(payload) {
 
 export default function PrivacyPolicyPage() {
   const admin = getAdminUser();
-  const canWrite = hasPermission(admin, ADMIN_PERMISSION.contentWrite);
+  const canPublish = hasPermission(admin, ADMIN_PERMISSION.contentPublish);
   const mutation = useAdminMutation();
   const [form, setForm] = useState(() => formFromRecord());
   const [formError, setFormError] = useState("");
@@ -110,6 +110,7 @@ export default function PrivacyPolicyPage() {
   const loader = useCallback(() => adminApi.privacyPolicy(), []);
   const { data, loading, refreshing, error, reload } = useAdminData(loader);
   const record = data?.data;
+  const canWrite = hasPermission(admin, ADMIN_PERMISSION.contentWrite) && (!record?.isPublished || canPublish);
 
   useEffect(() => {
     if (record) {
@@ -325,7 +326,7 @@ export default function PrivacyPolicyPage() {
                     name="isPublished"
                     checked={form.isPublished}
                     onChange={updateField}
-                    disabled={!canWrite}
+                    disabled={!canWrite || !canPublish}
                   />
                   <span>Publish this policy on the public website</span>
                 </span>

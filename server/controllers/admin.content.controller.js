@@ -1,3 +1,5 @@
+import { ADMIN_PERMISSIONS, hasAdminPermission } from "../config/admin-permissions.js";
+import ApiError from "../utils/ApiError.js";
 import PortfolioProject from "../models/PortfolioProject.js";
 import Testimonial from "../models/Testimonial.js";
 import FAQ from "../models/FAQ.js";
@@ -5,6 +7,32 @@ import Service from "../models/Service.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { buildCaseInsensitiveSearch, pickAllowed, safeString } from "../utils/query.js";
 import { getPagination, paginationFields } from "../utils/pagination.js";
+
+export function canPublish(req) {
+  return hasAdminPermission(req.admin, ADMIN_PERMISSIONS.contentPublish);
+}
+
+// Include visibility in the write filter so a concurrent publish cannot expose a draft edit.
+export async function updateContent(Model, req, payload, visibility = "isPublished") {
+  const filter = { _id: req.params.id };
+  if (!canPublish(req)) filter[visibility] = false;
+  const updated = await Model.findOneAndUpdate(filter, { $set: payload }, {
+    returnDocument: "after", runValidators: true,
+  }).select("-__v");
+  if (!updated && !canPublish(req) && await Model.exists({ _id: req.params.id })) {
+    throw ApiError.forbidden("Publishing permission is required to edit live content.");
+  }
+  return updated;
+}
+
+function contentSort(value, allowed) {
+  const key = pickAllowed(value, allowed);
+  if (key === "updated") return { updatedAt: -1, _id: -1 };
+  if (key === "newest") return { createdAt: -1, _id: -1 };
+  if (key === "rating") return { rating: -1, _id: -1 };
+  if (key) return { [key]: 1, _id: 1 };
+  return { order: 1, createdAt: -1, _id: -1 };
+}
 
 function sendList(res, items, total, page, limit) {
   res.status(200).json({
@@ -46,7 +74,7 @@ export const getAdminPortfolio = asyncHandler(async (req, res) => {
 
   const [projects, total] = await Promise.all([
     PortfolioProject.find(filter)
-      .sort({ order: 1, createdAt: -1 })
+      .sort(contentSort(req.query.sort, ["title", "updated"]))
       .skip(skip)
       .limit(limit)
       .select("-__v"),
@@ -81,7 +109,7 @@ export const getAdminTestimonials = asyncHandler(async (req, res) => {
 
   const [testimonials, total] = await Promise.all([
     Testimonial.find(filter)
-      .sort({ order: 1, createdAt: -1 })
+      .sort(contentSort(req.query.sort, ["rating", "name", "newest"]))
       .skip(skip)
       .limit(limit)
       .select("-__v"),
@@ -120,7 +148,7 @@ export const getAdminFAQs = asyncHandler(async (req, res) => {
 
   const [faqs, total] = await Promise.all([
     FAQ.find(filter)
-      .sort({ order: 1, createdAt: -1 })
+      .sort(contentSort(req.query.sort, ["question", "updated"]))
       .skip(skip)
       .limit(limit)
       .select("-__v"),
@@ -148,9 +176,12 @@ export const getAdminServices = asyncHandler(async (req, res) => {
 
   const { page, limit, skip } = getPagination(req.query);
 
+  const matches = buildCaseInsensitiveSearch(req.query.search, ["title", "slug", "description"]);
+  if (matches) filter.$or = matches;
+
   const [services, total] = await Promise.all([
     Service.find(filter)
-      .sort({ order: 1, title: 1 })
+      .sort({ order: 1, title: 1, _id: 1 })
       .skip(skip)
       .limit(limit)
       .select("-__v"),

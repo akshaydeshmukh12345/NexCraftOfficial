@@ -1,3 +1,4 @@
+import { canPublish } from "./admin.content.controller.js";
 import PrivacyPolicy from "../models/PrivacyPolicy.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { validatePrivacyPolicyUpdate } from "../validators/content.validator.js";
@@ -74,6 +75,10 @@ export const updateAdminPrivacyPolicy = asyncHandler(async (req, res) => {
   const payload = validatePrivacyPolicyUpdate(req.body);
   const existing = await PrivacyPolicy.findOne({ key: POLICY_KEY }).select("publishedAt isPublished").lean();
 
+  if (!canPublish(req) && (payload.isPublished || existing?.isPublished)) {
+    return res.status(403).json({ success: false, message: "Publishing permission required." });
+  }
+
   const publishedAt = payload.isPublished
     ? existing?.isPublished && existing.publishedAt
       ? existing.publishedAt
@@ -81,7 +86,7 @@ export const updateAdminPrivacyPolicy = asyncHandler(async (req, res) => {
     : null;
 
   const saved = await PrivacyPolicy.findOneAndUpdate(
-    { key: POLICY_KEY },
+    { key: POLICY_KEY, ...(!canPublish(req) && { isPublished: false }) },
     {
       $set: {
         ...payload,
@@ -89,7 +94,7 @@ export const updateAdminPrivacyPolicy = asyncHandler(async (req, res) => {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       upsert: true,
       runValidators: true,
       setDefaultsOnInsert: true,

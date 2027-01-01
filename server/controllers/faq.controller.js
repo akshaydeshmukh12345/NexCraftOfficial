@@ -1,3 +1,4 @@
+import { canPublish, updateContent } from "./admin.content.controller.js";
 import FAQ from "../models/FAQ.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import {
@@ -32,7 +33,7 @@ export const getFAQs = asyncHandler(async (req, res) => {
 
   const [faqs, total] = await Promise.all([
     FAQ.find(filter)
-      .sort({ order: 1, createdAt: -1 })
+      .sort({ order: 1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .select("-__v"),
@@ -55,7 +56,7 @@ export const createFAQ = asyncHandler(async (req, res) => {
 
   const faq = new FAQ({
     ...payload,
-    isActive: true,
+    isActive: canPublish(req) && req.body.isActive !== false,
   });
 
   const savedFAQ = await faq.save();
@@ -73,10 +74,7 @@ export const createFAQ = asyncHandler(async (req, res) => {
 export const updateFAQ = asyncHandler(async (req, res) => {
   const payload = validateFaqUpdate(req.body);
 
-  const faq = await FAQ.findByIdAndUpdate(req.params.id, payload, {
-    new: true,
-    runValidators: true,
-  }).select("-__v");
+  const faq = await updateContent(FAQ, req, payload, "isActive");
 
   if (!faq) {
     res.status(404);

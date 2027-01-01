@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { API_BASE_URL } from "../config/urls";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -34,6 +35,10 @@ import { formatDate } from "../format";
 import { getAdminUser } from "../auth";
 import { ADMIN_PERMISSION, hasPermission } from "../permissions";
 
+function imageUrl(url) {
+  return url.startsWith("/api/insights/images/") ? API_BASE_URL + url : url;
+}
+
 const PAGE_SIZE = 10;
 
 const EMPTY_FORM = {
@@ -43,6 +48,7 @@ const EMPTY_FORM = {
   client: "",
   order: 0,
   tagline: "",
+  liveUrl: "",
   description: "",
   targetAudience: "",
   timeline: "",
@@ -87,6 +93,18 @@ function seedForm(initial) {
 function PortfolioForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
   const [form, setForm] = useState(() => seedForm(initial));
 
+  const upload = useAdminMutation();
+  async function uploadCover(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5242880) {
+      upload.setError("Select a JPEG, PNG or WebP up to 5 MB.");
+      return;
+    }
+    const response = await upload.run(() => adminApi.uploadInsightImage(file));
+    if (response.ok) setForm((current) => ({ ...current, heroImage: response.result.url }));
+  }
+
   function update(event) {
     const { name, value } = event.target;
     setForm((current) => ({
@@ -97,12 +115,14 @@ function PortfolioForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
 
   function submit(event) {
     event.preventDefault();
+    if (upload.pending || pending) return;
     const payload = {
       title: form.title.trim(),
       category: form.category.trim(),
       client: form.client.trim(),
       order: Number(form.order) || 0,
       tagline: form.tagline.trim(),
+      liveUrl: form.liveUrl.trim(),
       description: form.description.trim(),
       targetAudience: form.targetAudience.trim(),
       timeline: form.timeline.trim(),
@@ -143,6 +163,10 @@ function PortfolioForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
           <Field label="Tagline" className="field--full">
             <input name="tagline" value={form.tagline} onChange={update} maxLength={300} />
           </Field>
+          <Field label="Live Project URL" className="field--full" hint="Optional. Include https:// or http://. Leave blank to hide the website button.">
+            <input name="liveUrl" type="url" value={form.liveUrl} onChange={update}
+              maxLength={2048} placeholder="https://example.vercel.app" />
+          </Field>
         </div>
       </div>
 
@@ -179,6 +203,11 @@ function PortfolioForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
           <Field label="Hero image URL" className="field--full">
             <input name="heroImage" value={form.heroImage} onChange={update} maxLength={500} placeholder="https://" />
           </Field>
+          <Field label="Upload hero image" className="field--full">
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadCover} disabled={upload.pending} />
+          </Field>
+          {upload.pending && <Notice>Uploading image...</Notice>}
+          {upload.error && <Notice tone="danger">{upload.error}</Notice>}
           <Field label="Technologies" className="field--full" hint="Comma separated.">
             <input name="technologies" value={form.technologies} onChange={update} maxLength={1200} />
           </Field>
@@ -197,7 +226,7 @@ function PortfolioPreview({ project }) {
     <div className="case-preview">
       <div className="case-cover">
         {project.heroImage ? (
-          <img src={project.heroImage} alt="" />
+          <img src={imageUrl(project.heroImage)} alt="" />
         ) : (
           <div>
             <span>{project.category || "PORTFOLIO STORY"}</span>
@@ -256,6 +285,8 @@ function PortfolioPreview({ project }) {
 }
 
 export default function AdminPortfolioPage() {
+  const canDelete = hasPermission(getAdminUser(), ADMIN_PERMISSION.contentDelete);
+  const canWrite = hasPermission(getAdminUser(), ADMIN_PERMISSION.contentWrite);
   const canPublish = hasPermission(getAdminUser(), ADMIN_PERMISSION.contentPublish);
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
@@ -270,7 +301,7 @@ export default function AdminPortfolioPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, state]);
+  }, [debouncedSearch, state, sort]);
 
   const loader = useCallback(
     () =>
@@ -279,22 +310,17 @@ export default function AdminPortfolioPage() {
         limit: PAGE_SIZE,
         state,
         search: debouncedSearch,
+        sort,
       }),
-    [page, state, debouncedSearch],
+    [page, state, debouncedSearch, sort],
   );
 
   const { data, loading, refreshing, error, reload } = useAdminData(loader);
   const projects = data?.data || [];
 
-  const sorted = useMemo(() => {
-    const rows = [...projects];
-    rows.sort((a, b) => {
-      if (sort === "title") return (a.title || "").localeCompare(b.title || "");
-      if (sort === "order") return (a.order || 0) - (b.order || 0);
-      return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
-    });
-    return rows;
-  }, [projects, sort]);
+  useEffect(() => {
+    if (data && page > Math.max(1, data.pages)) setPage(Math.max(1, data.pages));
+  }, [data, page]);
 
   const publishedHere = projects.filter((project) => project.isPublished).length;
   const filtered = Boolean(debouncedSearch || state);
@@ -334,6 +360,16 @@ export default function AdminPortfolioPage() {
     }
   }
 
+  async function handleDelete(project) {
+    if (!window.confirm("Delete " + project.title + "?")) return;
+    const result = await mutation.run(() => adminApi.deletePortfolio(project._id));
+    if (result.ok) {
+      setPage(1);
+      setNotice("Portfolio project deleted.");
+      reload();
+    }
+  }
+
   function startEditing(project) {
     setCreating(false);
     setPreviewing(null);
@@ -354,7 +390,7 @@ export default function AdminPortfolioPage() {
             <span>{filtered ? "Filtered" : "Unfiltered"}</span>
           </>
         }
-        actions={
+        actions={canWrite && (
           <Button
             icon={Plus}
             onClick={() => {
@@ -366,7 +402,7 @@ export default function AdminPortfolioPage() {
           >
             New project
           </Button>
-        }
+        )}
       />
 
       {mutation.error && (
@@ -457,7 +493,7 @@ export default function AdminPortfolioPage() {
             </tr>
           </thead>
           <tbody>
-            {sorted.length === 0 ? (
+            {projects.length === 0 ? (
               <tr>
                 <td className="table-empty" colSpan={6}>
                   <EmptyState
@@ -474,7 +510,7 @@ export default function AdminPortfolioPage() {
                           Clear filters
                         </Button>
                       ) : (
-                        <Button size="sm" icon={Plus} onClick={() => setCreating(true)}>
+                        <Button size="sm" icon={Plus} disabled={!canWrite} onClick={() => setCreating(true)}>
                           New project
                         </Button>
                       )
@@ -484,12 +520,12 @@ export default function AdminPortfolioPage() {
                 </td>
               </tr>
             ) : (
-              sorted.map((project) => (
+              projects.map((project) => (
                 <tr key={project._id}>
                   <td>
                     <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
                       <span className="case-thumb">
-                        {project.heroImage ? <img src={project.heroImage} alt="" /> : initials(project.title)}
+                        {project.heroImage ? <img src={imageUrl(project.heroImage)} alt="" /> : initials(project.title)}
                       </span>
                       <div>
                         <span className="cell-title">{project.title}</span>
@@ -510,9 +546,11 @@ export default function AdminPortfolioPage() {
                     <Button variant="ghost" size="sm" onClick={() => setPreviewing(project)}>
                       Preview
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => startEditing(project)}>
+                    <Button variant="ghost" size="sm" disabled={!canWrite || (project.isPublished && !canPublish)} onClick={() => startEditing(project)}>
                       Edit
                     </Button>
+                    {canDelete && <Button variant="ghost" size="sm" disabled={mutation.pending}
+                      onClick={() => handleDelete(project)}>Delete</Button>}
                     {canPublish && (
                       <Button
                         variant="ghost"
@@ -622,7 +660,7 @@ export default function AdminPortfolioPage() {
                     {previewing.isPublished ? "Unpublish" : "Publish"}
                   </Button>
                 )}
-                <Button icon={ArrowUpRight} onClick={() => startEditing(previewing)}>
+                <Button icon={ArrowUpRight} disabled={!canWrite || (previewing.isPublished && !canPublish)} onClick={() => startEditing(previewing)}>
                   Edit project
                 </Button>
               </>

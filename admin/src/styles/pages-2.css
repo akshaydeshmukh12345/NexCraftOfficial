@@ -1358,3 +1358,183 @@
     width: 100%;
   }
 }
+
+/* Insights article drawer */
+.drawer--insight {
+  width: min(940px, 100%);
+}
+
+.drawer--insight .drawer-body {
+  padding: clamp(14px, 3vw, 30px);
+  background: var(--surface-2);
+  scroll-padding-block: 18px;
+}
+
+.insight-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.insight-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(15px, 2.4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.insight-form legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 18px;
+  font: 600 1rem var(--font-display);
+  color: var(--ink);
+}
+
+.insight-form legend + * {
+  clear: both;
+}
+
+.insight-form .field .insight-title {
+  padding: 12px;
+  font: 600 1.1rem var(--font-display);
+}
+
+.insight-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.insight-toggle input {
+  appearance: none;
+  width: 38px;
+  height: 22px;
+  padding: 3px;
+  margin: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--muted);
+  cursor: pointer;
+}
+
+.insight-toggle input::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.insight-toggle input:checked { background: var(--emerald); }
+.insight-toggle input:checked::before { transform: translateX(16px); }
+
+.insight-cover {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+
+.insight-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--gold);
+}
+
+.insight-preview img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.insight-cover .stack { min-width: 0; }
+.insight-cover [role="status"] { font-size: 0.78rem; color: var(--danger); }
+.insight-editor { border: 1px solid var(--line); border-radius: 12px; }
+.insight-editor:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.insight-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
+  background: var(--surface-2);
+}
+
+.insight-toolbar > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.insight-toolbar [role="group"] button {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: 600 0.78rem var(--font-body);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.insight-toolbar [role="group"] button:is(:nth-child(4), :nth-child(7), :nth-child(9)) {
+  margin-left: 8px;
+  box-shadow: -5px 0 0 -4px var(--line-strong);
+}
+
+.insight-toolbar [role="group"] button:is(:hover, :focus-visible) {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.insight-insert { margin-top: 8px; }
+.insight-insert input { flex: 1 1 180px; min-width: 0; }
+.insight-copy {
+  min-height: 420px;
+  padding: clamp(16px, 3vw, 32px);
+  color: var(--ink-2);
+  font: 1rem/1.8 var(--font-body);
+  outline: none;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 100px;
+}
+
+.insight-copy :is(h2, h3) { font-family: var(--font-display); color: var(--ink); line-height: 1.3; margin: 1.3em 0 0.5em; }
+.insight-copy h2 { font-size: 1.55rem; }
+.insight-copy h3 { font-size: 1.2rem; }
+.insight-copy p { margin: 0 0 1em; }
+.insight-copy :is(ul, ol) { margin: 0.7em 0; padding-left: 1.6em; }
+.insight-copy ul { list-style: disc; }
+.insight-copy ol { list-style: decimal; }
+.insight-copy a { color: var(--emerald); text-decoration: underline; }
+.insight-copy img { max-width: 100%; height: auto; border-radius: 10px; }
+.insight-actions { display: grid; width: 100%; gap: 10px; }
+.insight-actions .row { justify-content: flex-end; flex-wrap: wrap; }
+.drawer--insight .drawer-foot { flex-shrink: 0; }
+
+@media (max-width: 640px) {
+  .drawer--insight .drawer-head, .drawer--insight .drawer-foot { padding: 12px 14px; }
+  .insight-form .form-grid, .insight-cover { grid-template-columns: minmax(0, 1fr); }
+  .insight-actions .button { flex: 1; }
+  .insight-cover .row { flex-wrap: wrap; }
+  .insight-copy { min-height: 340px; }
+}

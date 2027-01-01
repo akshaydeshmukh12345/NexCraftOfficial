@@ -2,6 +2,7 @@
 import {
   Activity,
   BarChart3,
+  BookOpen,
   Briefcase,
   Calculator,
   FolderKanban,
@@ -59,6 +60,7 @@ export const navGroups = [
     label: "Content",
     items: [
       { label: "Services", to: "/services", icon: Briefcase, requiredPermission: ADMIN_PERMISSION.contentRead },
+      { label: "Insights", to: "/insights", icon: BookOpen, requiredPermission: ADMIN_PERMISSION.contentRead },
       { label: "Portfolio", to: "/portfolio", icon: Image, requiredPermission: ADMIN_PERMISSION.contentRead },
       { label: "Testimonials", to: "/testimonials", icon: MessageSquareQuote, requiredPermission: ADMIN_PERMISSION.contentRead },
       { label: "FAQs", to: "/faqs", icon: HelpCircle, requiredPermission: ADMIN_PERMISSION.contentRead },
@@ -109,6 +111,7 @@ export const routeLabels = {
   clients: "Clients",
   team: "Team",
   services: "Services",
+  insights: "Insights",
   portfolio: "Portfolio",
   testimonials: "Testimonials",
   faqs: "FAQs",

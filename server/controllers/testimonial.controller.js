@@ -1,3 +1,4 @@
+import { canPublish, updateContent } from "./admin.content.controller.js";
 import Testimonial from "../models/Testimonial.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import {
@@ -27,10 +28,10 @@ export const getTestimonials = asyncHandler(async (req, res) => {
 
   const [testimonials, total] = await Promise.all([
     Testimonial.find(filter)
-      .sort({ order: 1, createdAt: -1 })
+      .sort({ order: 1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
-      .select("-__v"),
+      .select("-__v -project"),
     Testimonial.countDocuments(filter),
   ]);
 
@@ -50,7 +51,7 @@ export const createTestimonial = asyncHandler(async (req, res) => {
 
   const testimonial = new Testimonial({
     ...payload,
-    isPublished: true,
+    isPublished: canPublish(req) && req.body.isPublished !== false,
   });
 
   const savedTestimonial = await testimonial.save();
@@ -68,11 +69,7 @@ export const createTestimonial = asyncHandler(async (req, res) => {
 export const updateTestimonial = asyncHandler(async (req, res) => {
   const payload = validateTestimonialUpdate(req.body);
 
-  const testimonial = await Testimonial.findByIdAndUpdate(
-    req.params.id,
-    payload,
-    { new: true, runValidators: true },
-  ).select("-__v");
+  const testimonial = await updateContent(Testimonial, req, payload, "isPublished");
 
   if (!testimonial) {
     res.status(404);

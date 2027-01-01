@@ -1,3 +1,5 @@
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -8,7 +10,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
-import { adminApi } from "../api";
+import { adminApi, allPages } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import useAdminMutation from "../hooks/useAdminMutation";
 import {
@@ -97,7 +99,7 @@ function EnquiryRow({ enquiry, assignee, onChanged }) {
             className="select"
             value={enquiry.status}
             onChange={handleStage}
-            disabled={mutation.pending}
+            disabled={mutation.pending || !hasPermission(getAdminUser(), ADMIN_PERMISSION.enquiriesUpdate)}
             aria-label={`Move ${enquiry.clientName} to another stage`}
             style={{ maxWidth: 140, padding: "4px 24px 4px 8px", fontSize: "0.7rem" }}
           >
@@ -152,8 +154,8 @@ export default function AdminEnquiriesPage() {
 
   const loader = useCallback(async () => {
     const [enquiryResult, serviceResult] = await Promise.all([
-      adminApi.enquiries({ limit: 100 }),
-      adminApi.services({ limit: 100 }).catch(() => ({ data: [] })),
+      allPages(adminApi.enquiries),
+      allPages(adminApi.services).catch(() => ({ data: [] })),
     ]);
 
     const serviceMap = Object.fromEntries(
@@ -489,7 +491,7 @@ export default function AdminEnquiriesPage() {
       <div className="local-banner" style={{ marginTop: 14 }}>
         <SlidersHorizontal size={16} aria-hidden="true" />
         <span>
-          The API returns the newest 100 enquiries. Service names are resolved from
+          All pages of enquiries are loaded. Service names are resolved from
           the live services endpoint; service, date and sort filters run locally so
           no new backend query is introduced.
         </span>

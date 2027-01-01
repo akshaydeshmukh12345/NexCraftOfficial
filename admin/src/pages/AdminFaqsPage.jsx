@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   BadgeCheck,
   FilterX,
@@ -121,6 +121,7 @@ function FaqForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
 
 export default function AdminFaqsPage() {
   const admin = getAdminUser();
+  const canWrite = hasPermission(getAdminUser(), ADMIN_PERMISSION.contentWrite);
   const canPublish = hasPermission(admin, ADMIN_PERMISSION.contentPublish);
   const canDelete = hasPermission(admin, ADMIN_PERMISSION.contentDelete);
   const [search, setSearch] = useState("");
@@ -135,7 +136,7 @@ export default function AdminFaqsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, state]);
+  }, [debouncedSearch, state, sort]);
 
   const loader = useCallback(
     () =>
@@ -144,31 +145,24 @@ export default function AdminFaqsPage() {
         limit: PAGE_SIZE,
         state,
         search: debouncedSearch,
+        sort,
       }),
-    [page, state, debouncedSearch],
+    [page, state, debouncedSearch, sort],
   );
 
   const { data, loading, refreshing, error, reload } = useAdminData(loader);
   const faqs = data?.data || [];
 
-  const sorted = useMemo(() => {
-    const rows = [...faqs];
-    rows.sort((a, b) => {
-      if (sort === "updated") {
-        return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
-      }
-      if (sort === "question") return (a.question || "").localeCompare(b.question || "");
-      return (a.order || 0) - (b.order || 0);
-    });
-    return rows;
-  }, [faqs, sort]);
+  useEffect(() => {
+    if (data && page > Math.max(1, data.pages)) setPage(Math.max(1, data.pages));
+  }, [data, page]);
 
   const activeHere = faqs.filter((faq) => faq.isActive).length;
   const categories = new Set(faqs.map((faq) => faq.category).filter(Boolean)).size;
   const filtered = Boolean(debouncedSearch || state);
 
   async function handleCreate(payload) {
-    const result = await mutation.run(() => adminApi.createFAQ(payload), {
+    const result = await mutation.run(() => adminApi.createFAQ({ ...payload, isActive: false }), {
       successMessage: "FAQ created.",
     });
     if (result.ok) {
@@ -226,7 +220,7 @@ export default function AdminFaqsPage() {
             <span>{categories} categories here</span>
           </>
         }
-        actions={
+        actions={canWrite && (
           <Button
             icon={Plus}
             onClick={() => {
@@ -237,7 +231,7 @@ export default function AdminFaqsPage() {
           >
             New FAQ
           </Button>
-        }
+        )}
       />
 
       {mutation.error && (
@@ -315,7 +309,7 @@ export default function AdminFaqsPage() {
         <span className="toolbar-meta">{faqs.length} shown</span>
       </div>
 
-      {sorted.length === 0 ? (
+      {faqs.length === 0 ? (
         <EmptyState
           icon={HelpCircle}
           title={filtered ? "No FAQs match this view" : "No FAQs yet"}
@@ -330,7 +324,7 @@ export default function AdminFaqsPage() {
                 Clear filters
               </Button>
             ) : (
-              <Button size="sm" icon={Plus} onClick={() => setCreating(true)}>
+              <Button size="sm" icon={Plus} disabled={!canWrite} onClick={() => setCreating(true)}>
                 New FAQ
               </Button>
             )
@@ -338,7 +332,7 @@ export default function AdminFaqsPage() {
         />
       ) : (
         <div className="faq-preview">
-          {sorted.map((faq) => (
+          {faqs.map((faq) => (
             <div className="faq-preview-item" key={faq._id}>
               <div className="row row--between wrap" style={{ marginBottom: 6 }}>
                 <div className="row wrap">
@@ -358,6 +352,7 @@ export default function AdminFaqsPage() {
                 <span className="subtle">Updated {formatDate(faq.updatedAt || faq.createdAt)}</span>
                 <div className="row wrap">
                   <Button
+                    disabled={!canWrite || (faq.isActive && !canPublish)}
                     variant="ghost"
                     size="sm"
                     onClick={() => {

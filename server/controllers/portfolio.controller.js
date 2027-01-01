@@ -1,3 +1,4 @@
+import { updateContent } from "./admin.content.controller.js";
 import PortfolioProject from "../models/PortfolioProject.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import {
@@ -33,10 +34,10 @@ export const getPortfolio = asyncHandler(async (req, res) => {
 
   const [projects, total] = await Promise.all([
     PortfolioProject.find(filter)
-      .sort({ order: 1, createdAt: -1 })
+      .sort({ order: 1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
-      .select("-__v"),
+      .select("-__v -budget -services"),
     PortfolioProject.countDocuments(filter),
   ]);
 
@@ -57,8 +58,8 @@ export const getPortfolioBySlug = asyncHandler(async (req, res) => {
     slug,
     isPublished: true,
   })
-    .populate("services", "title slug")
-    .select("-__v");
+    .populate({ path: "services", select: "title slug", match: { isActive: true } })
+    .select("-__v -budget");
 
   if (!project) {
     res.status(404);
@@ -104,11 +105,7 @@ export const createPortfolio = asyncHandler(async (req, res) => {
 export const updatePortfolio = asyncHandler(async (req, res) => {
   const payload = validatePortfolioUpdate(req.body);
 
-  const project = await PortfolioProject.findByIdAndUpdate(
-    req.params.id,
-    payload,
-    { new: true, runValidators: true },
-  ).select("-__v");
+  const project = await updateContent(PortfolioProject, req, payload, "isPublished");
 
   if (!project) {
     res.status(404);
@@ -141,4 +138,10 @@ export const togglePublish = asyncHandler(async (req, res) => {
     data: { isPublished: project.isPublished },
     message: `Portfolio project ${project.isPublished ? "published" : "unpublished"} successfully`,
   });
+});
+
+export const deletePortfolio = asyncHandler(async (req, res) => {
+  const project = await PortfolioProject.findByIdAndDelete(req.params.id);
+  if (!project) return res.status(404).json({ success: false, message: "Project not found" });
+  res.json({ success: true, message: "Portfolio project deleted." });
 });

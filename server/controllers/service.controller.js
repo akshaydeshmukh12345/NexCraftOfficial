@@ -1,3 +1,4 @@
+import { canPublish, updateContent } from "./admin.content.controller.js";
 import Service from "../models/Service.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import {
@@ -18,7 +19,7 @@ export const getServices = asyncHandler(async (req, res) => {
   }
 
   const services = await Service.find(filter)
-    .sort({ order: 1, title: 1 })
+    .sort({ order: 1, title: 1, _id: 1 })
     .select("-__v");
 
   res.status(200).json({
@@ -63,7 +64,7 @@ export const createService = asyncHandler(async (req, res) => {
 
   const service = new Service({
     ...payload,
-    isActive: true,
+    isActive: canPublish(req) && req.body.isActive === true,
   });
 
   const savedService = await service.save();
@@ -81,10 +82,7 @@ export const createService = asyncHandler(async (req, res) => {
 export const updateService = asyncHandler(async (req, res) => {
   const payload = validateServiceUpdate(req.body);
 
-  const service = await Service.findByIdAndUpdate(req.params.id, payload, {
-    new: true,
-    runValidators: true,
-  }).select("-__v");
+  const service = await updateContent(Service, req, payload, "isActive");
 
   if (!service) {
     res.status(404);
@@ -105,7 +103,7 @@ export const deleteService = asyncHandler(async (req, res) => {
   const service = await Service.findByIdAndUpdate(
     req.params.id,
     { isActive: false },
-    { new: true },
+    { returnDocument: "after" },
   ).select("-__v");
 
   if (!service) {
@@ -118,4 +116,14 @@ export const deleteService = asyncHandler(async (req, res) => {
     data: {},
     message: "Service deactivated successfully",
   });
+});
+
+export const publishService = asyncHandler(async (req, res) => {
+  if (typeof req.body?.isActive !== "boolean") {
+    return res.status(400).json({ success: false, message: "Specify service visibility." });
+  }
+  const service = await Service.findByIdAndUpdate(req.params.id,
+    { isActive: req.body.isActive }, { returnDocument: "after", runValidators: true });
+  if (!service) return res.status(404).json({ success: false, message: "Service not found" });
+  res.json({ success: true, data: service });
 });

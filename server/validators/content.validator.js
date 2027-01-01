@@ -34,6 +34,7 @@ const PORTFOLIO_TEXT_FIELDS = [
   ["category", 100],
   ["client", 200],
   ["tagline", 300],
+  ["liveUrl", 2048],
   ["description", 5000],
   ["targetAudience", 300],
   ["timeline", 100],
@@ -43,6 +44,22 @@ const PORTFOLIO_TEXT_FIELDS = [
   ["metaTitle", 160],
   ["metaDescription", 320],
 ];
+
+function validatePortfolioUrls(payload) {
+  const { liveUrl } = payload;
+  if (liveUrl && (!/^https?:\/\/[^/?#@\\\s]+(?:[/?#][^\\\s]*)?$/i.test(liveUrl) || !URL.canParse(liveUrl))) {
+    throw ApiError.badRequest("Enter a valid HTTP or HTTPS live project URL.");
+  }
+
+  for (const url of [payload.heroImage, ...(payload.processImages || [])]) {
+    if (!url) continue;
+    if (/^\/(?![\/\\])/.test(url)) continue;
+    if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
+      throw ApiError.badRequest("Use an HTTP, HTTPS or site-relative image URL.");
+    }
+  }
+  return payload;
+}
 
 export function validatePortfolioCreate(body = {}) {
   const title = text(body.title, {
@@ -77,7 +94,7 @@ export function validatePortfolioCreate(body = {}) {
     payload[field] = text(body[field], { field, max });
   }
 
-  return payload;
+  return validatePortfolioUrls(payload);
 }
 
 export function validatePortfolioUpdate(body = {}) {
@@ -136,7 +153,7 @@ export function validatePortfolioUpdate(body = {}) {
     });
   }
 
-  return ensureNotEmpty(payload, "No valid portfolio fields were provided");
+  return validatePortfolioUrls(ensureNotEmpty(payload, "No valid portfolio fields were provided"));
 }
 
 // -------------------------------------------------------------- testimonial

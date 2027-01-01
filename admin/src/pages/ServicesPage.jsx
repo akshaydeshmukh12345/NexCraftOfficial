@@ -3,13 +3,15 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Briefcase,
-  ExternalLink,
   Layers,
   Pencil,
   Sparkles,
 } from "lucide-react";
 
-import { adminApi } from "../api";
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
+import useAdminMutation from "../hooks/useAdminMutation";
+import { adminApi, allPages } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import {
   AdminState,
@@ -19,6 +21,7 @@ import {
   Field,
   Kpi,
   LocalBadge,
+  Modal,
   Notice,
   PageHeader,
   Panel,
@@ -28,88 +31,92 @@ import { SERVICE_CATALOG } from "../constants";
 import { formatRelative } from "../format";
 import { useWorkspace } from "../workspace";
 
-import { PUBLIC_SITE_URL as PUBLIC_SITE } from "../config/urls";
+const categories = ["web-development", "digital-marketing", "video-editing", "graphic-design"];
 
-const CATEGORY_ALIAS = {
-  "digital-marketing": "social-media-marketing",
-};
-
-function serviceKey(item) {
-  return CATEGORY_ALIAS[item.category] || item.category || item.slug || item.id;
-}
-
-function suitableText(value, fallback) {
-  if (Array.isArray(value)) return value.filter(Boolean).join(" ");
-  if (typeof value === "string" && value.trim()) return value;
-  return fallback;
-}
-
-function mergeCatalog(apiServices) {
-  return SERVICE_CATALOG.map((base) => {
-    const match = apiServices.find((service) => {
-      const key = serviceKey(service);
-      const slug = String(service.slug || "").toLowerCase();
-      return (
-        key === base.id ||
-        slug === base.id ||
-        service.title?.toLowerCase() === base.title.toLowerCase()
-      );
-    });
-
-    if (!match) {
-      return { ...base, isActive: false, remote: false, updatedAt: "" };
+function ServiceForm({ item, onSave, pending }) {
+  function submit(event) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    for (const key of ["details", "suitableFor"]) {
+      values[key] = values[key].split("\n").map((line) => line.trim()).filter(Boolean);
     }
-
-    return {
-      ...base,
-      shortTitle: match.shortTitle || base.shortTitle,
-      description: match.description || base.description,
-      overview: match.overview || base.overview,
-      details:
-        Array.isArray(match.details) && match.details.length
-          ? match.details
-          : base.details,
-      suitableFor: suitableText(match.suitableFor, base.suitableFor),
-      isActive: match.isActive !== false,
-      remote: true,
-      updatedAt: match.updatedAt || match.createdAt || "",
-    };
-  });
+    if (!values.slug.trim()) delete values.slug;
+    onSave(values);
+  }
+  return <form className="stack" onSubmit={submit}>
+    <div className="form-grid">
+      <Field label="Title" required><input name="title" required maxLength={200} defaultValue={item.title} /></Field>
+      <Field label="Slug"><input name="slug" maxLength={200} defaultValue={item.slug} /></Field>
+      <Field label="Category"><select name="category" defaultValue={item.category}>
+        {categories.map((value) => <option key={value}>{value}</option>)}
+      </select></Field>
+      <Field label="Display order"><input type="number" min="0" max="100000" name="order" defaultValue={item.order || 0} /></Field>
+      <Field label="Short title"><input name="shortTitle" defaultValue={item.shortTitle} /></Field>
+      <Field label="Visual label"><input name="visualLabel" defaultValue={item.visualLabel} /></Field>
+      <Field label="Description" required className="field--full">
+        <textarea name="description" required defaultValue={item.description} />
+      </Field>
+      <Field label="Overview" className="field--full"><textarea name="overview" defaultValue={item.overview} /></Field>
+      <Field label="Offerings (one per line)" hint="Title | Description | Comma-separated tags"><textarea name="details" defaultValue={item.details?.join("\n")} /></Field>
+      <Field label="Suitable for (one per line)" hint="Title | Description"><textarea name="suitableFor" defaultValue={item.suitableFor?.join("\n")} /></Field>
+    </div>
+    <Button type="submit" disabled={pending}>{item.isActive ? "Save changes" : "Save draft"}</Button>
+  </form>;
 }
 
 export default function ServicesPage() {
+  const user = getAdminUser();
+  const write = hasPermission(user, ADMIN_PERMISSION.contentWrite);
+  const publish = hasPermission(user, ADMIN_PERMISSION.contentPublish);
+  const remove = hasPermission(user, ADMIN_PERMISSION.contentDelete);
+  const [editing, setEditing] = useState(null);
+  const [choosingDraft, setChoosingDraft] = useState(false);
+  const [search, setSearch] = useState("");
+  const mutation = useAdminMutation();
+  async function change(task, { creating = false } = {}) {
+    setNotice("");
+    const result = await mutation.run(task);
+    if (result.ok) {
+      setChoosingDraft(false);
+      setEditing(null);
+      if (creating) {
+        setSearch("");
+        openPreview(result.result.data);
+      } else {
+        setSelectedId(null);
+      }
+      setNotice(result.result.message);
+      reload();
+    }
+  }
   const { serviceDrafts, saveServiceDraft } = useWorkspace();
   const [selectedId, setSelectedId] = useState(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loader = useCallback(async () => {
-    try {
-      const result = await adminApi.services({ limit: 100 });
-      return {
-        services: result.data || [],
-        total: result.total ?? (result.data || []).length,
-        apiReady: true,
-        apiError: "",
-      };
-    } catch (error) {
-      return {
-        services: [],
-        total: 0,
-        apiReady: false,
-        apiError: error.message,
-      };
-    }
-  }, []);
-
-  const { data, loading, error, reload } = useAdminData(loader);
-  const merged = useMemo(() => mergeCatalog(data?.services || []), [data]);
+  const loader = useCallback(() => allPages(adminApi.services), []);
+  const { data, loading, refreshing, error, reload } = useAdminData(loader);
+  const merged = useMemo(() => (data?.data || []).map((service, index) => ({
+    ...service,
+    id: service._id,
+    number: String(index + 1).padStart(2, "0"),
+    icon: SERVICE_CATALOG[categories.indexOf(service.category)]?.icon,
+  })), [data]);
   const selected = merged.find((service) => service.id === selectedId) || null;
   const draftFor = (id) => serviceDrafts.find((draft) => draft.id === id);
 
   function openPreview(service) {
-    setSelectedId(service.id);
-    setNoteDraft(draftFor(service.id)?.notes || "");
+    mutation.reset();
+    setSelectedId(service._id);
+    setNoteDraft(draftFor(service._id)?.notes || "");
+  }
+
+  function togglePublication(service) {
+    return change(async () => {
+      const response = await adminApi.publishService(service._id, !service.isActive);
+      const saved = response.data;
+      return { message: `${saved.title} ${saved.isActive ? "published" : "unpublished"}.` };
+    });
   }
 
   function saveDraft() {
@@ -124,7 +131,7 @@ export default function ServicesPage() {
   }
 
   const liveCount = merged.filter((service) => service.isActive).length;
-  const categories = new Set(SERVICE_CATALOG.map((service) => service.category));
+  const usedCategories = new Set(merged.map((service) => service.category));
   const draftsWithNotes = serviceDrafts.filter((draft) => draft.notes?.trim());
 
   return (
@@ -132,13 +139,11 @@ export default function ServicesPage() {
       <PageHeader
         eyebrow="CONTENT"
         title="Services the studio delivers."
-        description="The live public service catalogue, mirrored from the read-only services endpoint. Content notes and draft ideas stay in this browser until a backend editor exists."
+        description="Manage services and their visibility on the public website."
         meta={
           <>
             <span>
-              {data?.apiReady
-                ? `${data.total} live API service record${data.total === 1 ? "" : "s"}`
-                : "Catalogue shown from the built-in reference"}
+              {merged.length} service records
             </span>
             <span>{liveCount} of {merged.length} published</span>
             <span>{draftsWithNotes.length} local note{draftsWithNotes.length === 1 ? "" : "s"}</span>
@@ -146,9 +151,11 @@ export default function ServicesPage() {
         }
         actions={
           <>
-            <Button variant="ghost" icon={ExternalLink} href={`${PUBLIC_SITE}/services`} target="_blank" rel="noreferrer">
-              Public services
-            </Button>
+            {write && <Button onClick={() => { mutation.reset(); setEditing({}); }}>New service</Button>}
+            {publish && <Button variant="ghost" icon={BadgeCheck} disabled={mutation.pending || refreshing}
+              onClick={() => { mutation.reset(); setChoosingDraft(true); }}>
+              Publish service
+            </Button>}
             <Button to="/estimator" icon={Sparkles}>
               Scope a project
             </Button>
@@ -156,15 +163,7 @@ export default function ServicesPage() {
         }
       />
 
-      {!data?.apiReady && data?.apiError && (
-        <div style={{ marginBottom: 14 }}>
-          <Notice tone="info">
-            The services endpoint could not be reached ({data.apiError}). The
-            canonical public catalogue is shown below so the screen stays usable.
-          </Notice>
-        </div>
-      )}
-
+      {mutation.error && !editing && !selected && !choosingDraft && <Notice tone="danger">{mutation.error}</Notice>}
       {notice && (
         <div style={{ marginBottom: 14 }}>
           <Notice
@@ -181,7 +180,7 @@ export default function ServicesPage() {
       )}
 
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
-        <Kpi label="Catalogue services" value={merged.length} hint="The four core offers" icon={Briefcase} />
+        <Kpi label="Catalogue services" value={merged.length} hint="All service records" icon={Briefcase} />
         <Kpi
           label="Published"
           value={liveCount}
@@ -190,7 +189,7 @@ export default function ServicesPage() {
           tone="emerald"
           to="/services"
         />
-        <Kpi label="Categories" value={categories.size} hint="Distinct service lines" icon={Layers} tone="gold" />
+        <Kpi label="Categories" value={usedCategories.size} hint="Distinct service lines" icon={Layers} tone="gold" />
         <Kpi
           label="Local notes"
           value={draftsWithNotes.length}
@@ -205,8 +204,12 @@ export default function ServicesPage() {
         description="Each card reflects the public service copy. Preview the full content and keep private working notes."
         actions={<LocalBadge label="Notes are local" />}
       >
+        <label className="search-field">
+          <input type="search" value={search} placeholder="Search services" onChange={(e) => setSearch(e.target.value)} />
+        </label>
+        {!merged.length && <EmptyState title="No services yet" />}
         <div className="service-grid">
-          {merged.map((service) => {
+          {merged.filter((item) => [item.title, item.slug, item.category].join(" ").toLowerCase().includes(search.trim().toLowerCase())).map((service) => {
             const Icon = service.icon || Briefcase;
             const draft = draftFor(service.id);
             return (
@@ -228,8 +231,14 @@ export default function ServicesPage() {
                 <div className="service-card-foot">
                   <StatusPill
                     status={service.isActive ? "emerald" : "slate"}
-                    label={service.isActive ? "Published" : "Reference only"}
+                    label={service.isActive ? "Published" : "Draft"}
                   />
+                  {publish && (
+                    <Button variant="plain" size="sm" disabled={mutation.pending || refreshing}
+                      onClick={() => togglePublication(service)}>
+                      {service.isActive ? "Unpublish" : "Publish"}
+                    </Button>
+                  )}
                   <button
                     type="button"
                     className="button button--plain button--sm"
@@ -287,12 +296,30 @@ export default function ServicesPage() {
       <div className="local-banner" style={{ marginTop: 16 }}>
         <Briefcase size={16} aria-hidden="true" />
         <span>
-          <strong>Read-only catalogue.</strong> The admin services endpoint is a read
-          view, so this screen does not create or edit live services. Service content
-          changes remain a backend task.
+          Services are saved as drafts. Publish them to make them visible on the website.
         </span>
       </div>
 
+      <Modal open={publish && choosingDraft} title="Publish service" onClose={() => setChoosingDraft(false)}>
+        <div className="stack">
+          {mutation.error && <Notice tone="danger">{mutation.error}</Notice>}
+          {liveCount === merged.length && <EmptyState title="No drafts to publish" />}
+          {merged.filter((service) => !service.isActive).map((service) => (
+            <div key={service._id} className="row row--between">
+              <span>{service.title}</span>
+              <Button size="sm" disabled={mutation.pending || refreshing}
+                onClick={() => togglePublication(service)}>Publish</Button>
+            </div>
+          ))}
+        </div>
+      </Modal>
+      <Drawer open={!!editing} title={editing?._id ? "Edit service" : "New service"} onClose={() => setEditing(null)}>
+        {mutation.error && <Notice tone="danger">{mutation.error}</Notice>}
+        {editing && <ServiceForm item={editing} pending={mutation.pending}
+          onSave={(payload) => editing._id
+            ? change(() => adminApi.updateService(editing._id, payload))
+            : change(() => adminApi.createService(payload), { creating: true })} />}
+      </Drawer>
       <Drawer
         open={Boolean(selected)}
         onClose={() => setSelectedId(null)}
@@ -303,6 +330,16 @@ export default function ServicesPage() {
             <Button variant="ghost" onClick={() => setSelectedId(null)}>
               Close
             </Button>
+            {selected && write && (!selected.isActive || publish) && <Button disabled={mutation.pending} onClick={() => {
+              mutation.reset(); setEditing(selected); setSelectedId(null);
+            }}>Edit</Button>}
+            {selected && publish && <Button disabled={mutation.pending || refreshing}
+              onClick={() => togglePublication(selected)}>
+              {selected.isActive ? "Unpublish" : "Publish"}
+            </Button>}
+            {selected?.isActive && remove && <Button variant="ghost" disabled={mutation.pending} onClick={() => {
+              if (window.confirm("Deactivate this service?")) change(() => adminApi.deactivateService(selected._id));
+            }}>Deactivate</Button>}
             <Button to="/portfolio" variant="ghost">
               View portfolio
             </Button>
@@ -311,6 +348,7 @@ export default function ServicesPage() {
       >
         {selected && (
           <>
+            {mutation.error && <Notice tone="danger">{mutation.error}</Notice>}
             <div className="service-preview">
               <div className="service-preview-head">
                 <span>{selected.shortTitle}</span>
@@ -327,7 +365,7 @@ export default function ServicesPage() {
                   ))}
                 </ul>
                 <h4 style={{ marginTop: 16 }}>Suitable for</h4>
-                <p>{selected.suitableFor}</p>
+                <p>{selected.suitableFor?.join(", ")}</p>
               </div>
             </div>
 

@@ -609,12 +609,13 @@ test("activity and workspace routes enforce authentication, role permissions and
     return { nextError, nextCalled };
   }
 
-  const adminAllowed = await runPermission(ADMIN_PERMISSIONS.activityRead, { role: "admin", status: "active" });
-  assert.equal(adminAllowed.nextError, undefined);
-  assert.equal(adminAllowed.nextCalled, true);
+  const adminDenied = await runPermission(ADMIN_PERMISSIONS.activityRead, { role: "admin", status: "active" });
+  assert.equal(adminDenied.nextError?.status, 403);
+  assert.equal(adminDenied.nextCalled, false);
   const superadminAllowed = await runPermission(ADMIN_PERMISSIONS.activityRead, { role: "superadmin", status: "active" });
   assert.equal(superadminAllowed.nextError, undefined);
-  const inactive = await runPermission(ADMIN_PERMISSIONS.activityRead, { role: "admin", status: "disabled" });
+  assert.equal(superadminAllowed.nextCalled, true);
+  const inactive = await runPermission(ADMIN_PERMISSIONS.activityRead, { role: "superadmin", status: "disabled" });
   assert.equal(inactive.nextError?.status, 403);
   const unknownRole = await runPermission(ADMIN_PERMISSIONS.activityRead, { role: "editor", status: "active" });
   assert.equal(unknownRole.nextError?.status, 403);

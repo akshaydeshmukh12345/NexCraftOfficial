@@ -42,7 +42,29 @@ function query(params = {}) {
   return clean;
 }
 
+// Some existing screens sort and export locally. Fetch all server pages for those screens.
+export async function allPages(load) {
+  const result = await load({ page: 1, limit: 100 });
+  for (let page = 2; page <= result.pages; page++) {
+    const next = await load({ page, limit: 100 });
+    result.data.push(...next.data);
+  }
+  return result;
+}
+
 export const adminApi = {
+  subscribers: (params) =>
+    request(apiClient.get("/api/newsletter/subscribers", { params: query(params) }), "Unable to load subscribers."),
+  createService: (payload) =>
+    request(apiClient.post("/api/services", payload), "Unable to create service."),
+  updateService: (id, payload) =>
+    request(apiClient.patch("/api/services/" + id, payload), "Unable to update service."),
+  publishService: (id, isActive) =>
+    request(apiClient.patch("/api/services/" + id + "/publish", { isActive }), "Unable to change visibility."),
+  deactivateService: (id) =>
+    request(apiClient.delete("/api/services/" + id), "Unable to deactivate service."),
+  deletePortfolio: (id) =>
+    request(apiClient.delete("/api/portfolio/" + id), "Unable to delete project."),
   login: (credentials) =>
     request(
       apiClient.post("/api/admin/auth/login", credentials),
@@ -160,6 +182,9 @@ export const adminApi = {
       "Unable to load this enquiry.",
     ),
 
+  updateEnquiry: (id, payload) =>
+    request(apiClient.patch("/api/enquiries/" + id, payload), "Unable to save enquiry details."),
+
   updateEnquiryStatus: (id, status) =>
     request(
       apiClient.patch(`/api/enquiries/${id}/status`, { status }),
@@ -184,6 +209,24 @@ export const adminApi = {
       apiClient.patch(`/api/contact/${id}/status`, { status }),
       "Unable to update the contact status.",
     ),
+
+  insights: (params) =>
+    request(apiClient.get("/api/insights/admin/list", { params: query(params) }), "Unable to load insights."),
+  createInsight: (payload) =>
+    request(apiClient.post("/api/insights", payload), "Unable to create draft."),
+  updateInsight: (id, payload) =>
+    request(apiClient.patch("/api/insights/" + id, payload), "Unable to save article."),
+  publishInsight: (id, isPublished) =>
+    request(apiClient.patch("/api/insights/" + id + "/publish", { isPublished }), "Unable to change publication status."),
+  deleteInsight: (id) =>
+    request(apiClient.delete("/api/insights/" + id), "Unable to delete article."),
+  uploadInsightImage: (image) => {
+    const form = new FormData();
+    form.append("image", image);
+    return request(apiClient.post("/api/insights/images", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    }), "Unable to upload image.");
+  },
 
   // Portfolio -------------------------------------------------------------
   portfolio: (params) =>

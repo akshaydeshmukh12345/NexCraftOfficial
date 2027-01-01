@@ -6,6 +6,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 import { sendEnquiryNotification } from "../services/email.service.js";
 import {
   ENQUIRY_STATUSES,
+  validateEnquiryEdit,
   validateEnquiryNotes,
   validateEnquiryPayload,
   validateEnquiryStatus,
@@ -42,6 +43,7 @@ async function resolveServiceIds(selectedServices) {
       (term) => new RegExp(`^${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
     );
     const matched = await Service.find({
+      isActive: true,
       $or: [
         { title: { $in: escaped } },
         { slug: { $in: terms.map((term) => term.toLowerCase().replace(/\s+/g, "-")) } },
@@ -58,7 +60,8 @@ async function resolveServiceIds(selectedServices) {
     }
   }
 
-  return objectIds;
+  const active = await Service.find({ _id: { $in: objectIds }, isActive: true }).select("_id");
+  return active.map((service) => service._id);
 }
 
 // @desc    Submit new enquiry
@@ -78,19 +81,15 @@ export const submitEnquiry = asyncHandler(async (req, res) => {
     return res.status(200).json({
       success: true,
       duplicate: true,
-      data: {
-        id: recentDuplicate._id,
-        referenceId: recentDuplicate.referenceId,
-        clientName: recentDuplicate.clientName,
-        email: recentDuplicate.email,
-        status: recentDuplicate.status,
-        createdAt: recentDuplicate.createdAt,
-      },
       message: "Enquiry already received",
     });
   }
 
   const resolvedServices = await resolveServiceIds(payload.selectedServices);
+
+  if (payload.selectedServices?.length && !resolvedServices.length) {
+    return res.status(400).json({ success: false, message: "Choose an available service." });
+  }
 
   const newEnquiry = new Enquiry({
     clientName: payload.clientName,
@@ -113,7 +112,7 @@ export const submitEnquiry = asyncHandler(async (req, res) => {
   const savedEnquiry = await newEnquiry.save();
 
   // Email delivery is independent of database persistence.
-  const emailResult = await sendEnquiryNotification(savedEnquiry);
+  const emailResult = await sendEnquiryNotification(savedEnquiry).catch(() => ({ sent: false }));
 
   res.status(201).json({
     success: true,
@@ -127,7 +126,7 @@ export const submitEnquiry = asyncHandler(async (req, res) => {
       status: savedEnquiry.status,
       createdAt: savedEnquiry.createdAt,
     },
-    emailNotification: emailResult,
+    emailNotification: { sent: emailResult.sent },
     message: "Enquiry submitted successfully",
   });
 });
@@ -157,7 +156,7 @@ export const getEnquiries = asyncHandler(async (req, res) => {
 
   const [enquiries, total] = await Promise.all([
     Enquiry.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .select("-__v"),
@@ -189,6 +188,15 @@ export const getEnquiryById = asyncHandler(async (req, res) => {
   });
 });
 
+export const updateEnquiry = asyncHandler(async (req, res) => {
+  const patch = validateEnquiryEdit(req.body);
+  const enquiry = await Enquiry.findByIdAndUpdate(req.params.id, { $set: patch }, {
+    returnDocument: "after", runValidators: true,
+  }).select("-__v");
+  if (!enquiry) return res.status(404).json({ success: false, message: "Enquiry not found" });
+  res.json({ success: true, data: enquiry, message: "Enquiry updated." });
+});
+
 // @desc    Update enquiry status
 // @route   PATCH /api/enquiries/:id/status
 // @access  Private (Admin)
@@ -203,7 +211,7 @@ export const updateEnquiryStatus = asyncHandler(async (req, res) => {
   const enquiry = await Enquiry.findByIdAndUpdate(
     req.params.id,
     { status },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).select("-__v");
 
   if (!enquiry) {
@@ -227,7 +235,7 @@ export const addEnquiryNotes = asyncHandler(async (req, res) => {
   const enquiry = await Enquiry.findByIdAndUpdate(
     req.params.id,
     { adminNotes: notes },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).select("-__v");
 
   if (!enquiry) {

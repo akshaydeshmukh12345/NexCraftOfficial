@@ -1,3 +1,4 @@
+import { sendEnquiryNotification } from "../services/email.service.js";
 import ContactMessage from "../models/ContactMessage.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import {
@@ -17,6 +18,13 @@ import { getPagination, paginationFields } from "../utils/pagination.js";
 export const submitContact = asyncHandler(async (req, res) => {
   const payload = validateContactPayload(req.body);
 
+  const duplicate = await ContactMessage.exists({
+    ...payload, createdAt: { $gte: new Date(Date.now() - 300000) },
+  });
+  if (duplicate) {
+    return res.json({ success: true, duplicate: true, message: "Message already received." });
+  }
+
   const newContact = new ContactMessage({
     ...payload,
     status: "new",
@@ -24,7 +32,13 @@ export const submitContact = asyncHandler(async (req, res) => {
 
   const savedContact = await newContact.save();
 
+  const { sent } = await sendEnquiryNotification({
+    _id: savedContact._id, clientName: payload.name, email: payload.email,
+    company: payload.company, projectDescription: payload.subject + "\n" + payload.message,
+  }).catch(() => ({ sent: false }));
+
   res.status(201).json({
+    emailNotification: { sent },
     success: true,
     data: {
       id: savedContact._id,
@@ -63,7 +77,7 @@ export const getContacts = asyncHandler(async (req, res) => {
 
   const [contacts, total] = await Promise.all([
     ContactMessage.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
       .select("-__v"),
@@ -109,7 +123,7 @@ export const updateContactStatus = asyncHandler(async (req, res) => {
   const contact = await ContactMessage.findByIdAndUpdate(
     req.params.id,
     { status },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).select("-__v");
 
   if (!contact) {

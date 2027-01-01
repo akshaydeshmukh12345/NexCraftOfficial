@@ -98,3 +98,19 @@ export function validateEnquiryNotes(body = {}) {
 export function isEnquiryStatus(value) {
   return ENQUIRY_STATUSES.includes(value);
 }
+
+export function validateEnquiryEdit(body = {}) {
+  const fields = {
+    clientName: 100, company: 150, phone: 20, budget: 100, timeline: 100,
+    targetAudience: 200, projectDescription: 2000, projectGoals: 2000, additionalNotes: 1000,
+  };
+  const patch = {};
+  if (body.email !== undefined) patch.email = email(body.email);
+  for (const [field, max] of Object.entries(fields)) {
+    if (body[field] === undefined) continue;
+    patch[field] = text(body[field], { field, max, required: field === "clientName" || field === "projectDescription" });
+  }
+  if (patch.phone && !PHONE_PATTERN.test(patch.phone)) throw ApiError.badRequest("Invalid phone number");
+  if (!Object.keys(patch).length) throw ApiError.badRequest("No editable fields supplied");
+  return patch;
+}

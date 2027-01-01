@@ -3,6 +3,7 @@ import {
   submitEnquiry,
   getEnquiries,
   getEnquiryById,
+  updateEnquiry,
   updateEnquiryStatus,
   addEnquiryNotes,
 } from "../controllers/enquiry.controller.js";
@@ -20,6 +21,8 @@ router.route("/").get(protect, requirePermission(ADMIN_PERMISSIONS.enquiriesRead
 
 // Private (Admin): Get single enquiry by ID
 router.route("/:id").get(protect, requirePermission(ADMIN_PERMISSIONS.enquiriesRead), getEnquiryById);
+
+router.patch("/:id", protect, requirePermission(ADMIN_PERMISSIONS.enquiriesUpdate), updateEnquiry);
 
 // Private (Admin): Update enquiry status
 router.route("/:id/status").patch(protect, requirePermission(ADMIN_PERMISSIONS.enquiriesUpdate), updateEnquiryStatus);

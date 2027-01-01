@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   BadgeCheck,
   FilterX,
@@ -162,6 +162,7 @@ function TestimonialForm({ initial, submitLabel, pending, onSubmit, onCancel }) 
 
 export default function AdminTestimonialsPage() {
   const admin = getAdminUser();
+  const canWrite = hasPermission(getAdminUser(), ADMIN_PERMISSION.contentWrite);
   const canPublish = hasPermission(admin, ADMIN_PERMISSION.contentPublish);
   const canDelete = hasPermission(admin, ADMIN_PERMISSION.contentDelete);
   const [search, setSearch] = useState("");
@@ -176,7 +177,7 @@ export default function AdminTestimonialsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, state]);
+  }, [debouncedSearch, state, sort]);
 
   const loader = useCallback(
     () =>
@@ -185,23 +186,17 @@ export default function AdminTestimonialsPage() {
         limit: PAGE_SIZE,
         state,
         search: debouncedSearch,
+        sort,
       }),
-    [page, state, debouncedSearch],
+    [page, state, debouncedSearch, sort],
   );
 
   const { data, loading, refreshing, error, reload } = useAdminData(loader);
   const testimonials = data?.data || [];
 
-  const sorted = useMemo(() => {
-    const rows = [...testimonials];
-    rows.sort((a, b) => {
-      if (sort === "rating") return (b.rating || 0) - (a.rating || 0);
-      if (sort === "order") return (a.order || 0) - (b.order || 0);
-      if (sort === "name") return (a.name || "").localeCompare(b.name || "");
-      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-    });
-    return rows;
-  }, [testimonials, sort]);
+  useEffect(() => {
+    if (data && page > Math.max(1, data.pages)) setPage(Math.max(1, data.pages));
+  }, [data, page]);
 
   const publishedHere = testimonials.filter((item) => item.isPublished).length;
   const rated = testimonials.filter((item) => Number(item.rating) > 0);
@@ -217,7 +212,7 @@ export default function AdminTestimonialsPage() {
     if (result.ok) {
       setCreating(false);
       setNotice(
-        "Testimonial added and live on the Client reviews page. Use Hide to unpublish it.",
+        result.result.data.isPublished ? "Testimonial published." : "Testimonial saved for review.",
       );
       await reload();
     }
@@ -273,7 +268,7 @@ export default function AdminTestimonialsPage() {
             <span>{averageRating} average rating here</span>
           </>
         }
-        actions={
+        actions={canWrite && (
           <Button
             icon={Plus}
             onClick={() => {
@@ -284,7 +279,7 @@ export default function AdminTestimonialsPage() {
           >
             New testimonial
           </Button>
-        }
+        )}
       />
 
       {mutation.error && (
@@ -363,7 +358,7 @@ export default function AdminTestimonialsPage() {
         <span className="toolbar-meta">{testimonials.length} shown</span>
       </div>
 
-      {sorted.length === 0 ? (
+      {testimonials.length === 0 ? (
         <EmptyState
           icon={MessageSquareQuote}
           title={filtered ? "No testimonials match this view" : "No testimonials yet"}
@@ -378,7 +373,7 @@ export default function AdminTestimonialsPage() {
                 Clear filters
               </Button>
             ) : (
-              <Button size="sm" icon={Plus} onClick={() => setCreating(true)}>
+              <Button size="sm" icon={Plus} disabled={!canWrite} onClick={() => setCreating(true)}>
                 New testimonial
               </Button>
             )
@@ -386,7 +381,7 @@ export default function AdminTestimonialsPage() {
         />
       ) : (
         <div className="grid-2">
-          {sorted.map((testimonial) => (
+          {testimonials.map((testimonial) => (
             <div key={testimonial._id} className="stack" style={{ gap: 8 }}>
               <figure className="quote-preview">
                 <Stars rating={testimonial.rating} />
@@ -414,6 +409,7 @@ export default function AdminTestimonialsPage() {
                 </span>
                 <div className="row wrap">
                   <Button
+                    disabled={!canWrite || (testimonial.isPublished && !canPublish)}
                     variant="ghost"
                     size="sm"
                     onClick={() => {
@@ -463,8 +459,7 @@ export default function AdminTestimonialsPage() {
       <div className="local-banner" style={{ marginTop: 14 }}>
         <BadgeCheck size={16} aria-hidden="true" />
         <span>
-          <strong>Consent first.</strong> New testimonials go live on the Client
-          reviews page as soon as they are created. Confirm the client has
+          <strong>Consent first.</strong> Only publishers can make reviews public. Confirm the client has
           approved the exact wording before adding one, and use Hide to remove
           a review from public view at any time.
         </span>

@@ -23,6 +23,7 @@ const ClientsPage = lazy(() => import("./pages/ClientsPage"));
 const ClientDetailPage = lazy(() => import("./pages/ClientDetailPage"));
 const TeamPage = lazy(() => import("./pages/TeamPage"));
 const ServicesPage = lazy(() => import("./pages/ServicesPage"));
+const InsightsPage = lazy(() => import("./pages/AdminInsightsPage"));
 const PortfolioPage = lazy(() => import("./pages/AdminPortfolioPage"));
 const TestimonialsPage = lazy(() => import("./pages/AdminTestimonialsPage"));
 const FaqsPage = lazy(() => import("./pages/AdminFaqsPage"));
@@ -99,6 +100,7 @@ const router = createBrowserRouter([
       route("clients/:id", <ClientDetailPage />, "Client profile", "Client profile and project history.", ADMIN_PERMISSION.clientsRead),
       route("team", <TeamPage />, "Team", "Team workload and assignments.", ADMIN_PERMISSION.teamRead),
       route("services", <ServicesPage />, "Services", "Manage website service content.", ADMIN_PERMISSION.contentRead),
+      route("insights", <InsightsPage />, "Insights", "Draft, review and publish articles.", ADMIN_PERMISSION.contentRead),
       route("portfolio", <PortfolioPage />, "Portfolio", "Draft, review and publish case studies.", ADMIN_PERMISSION.contentRead),
       route("testimonials", <TestimonialsPage />, "Testimonials", "Manage client feedback and consent.", ADMIN_PERMISSION.contentRead),
       route("faqs", <FaqsPage />, "FAQs", "Manage the public FAQ page.", ADMIN_PERMISSION.contentRead),

@@ -26,6 +26,8 @@ import adminAccountsRoutes from "./admin.accounts.routes.js";
 import adminInvitationsRoutes from "./admin.invitations.routes.js";
 import adminWorkspaceRoutes from "./admin.workspace.routes.js";
 import adminPrivacyRoutes from "./admin.privacy.routes.js";
+import newsletterRoutes from "./newsletter.routes.js";
+import insightRoutes from "./insight.routes.js";
 
 const router = Router();
 
@@ -35,7 +37,8 @@ router.get("/health", (req, res) => {
     success: true,
     message: "Server is healthy",
     uptime: Math.floor(process.uptime()),
-    database: mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    database:
+      mongoose.connection.readyState === 1 ? "connected" : "disconnected",
     timestamp: new Date(),
   });
 });
@@ -54,5 +57,7 @@ router.use("/admin/invitations", adminInvitationsRoutes);
 router.use("/admin/workspace", adminWorkspaceRoutes);
 router.use("/admin/privacy-policy", adminPrivacyRoutes);
 router.use("/admin", adminContentRoutes);
+router.use("/newsletter", newsletterRoutes);
+router.use("/insights", insightRoutes);
 
 export default router;

@@ -5,6 +5,7 @@ import {
   createPortfolio,
   updatePortfolio,
   togglePublish,
+  deletePortfolio,
 } from "../controllers/portfolio.controller.js";
 import { protect, requirePermission } from "../middleware/auth.middleware.js";
 import { ADMIN_PERMISSIONS } from "../config/admin-permissions.js";
@@ -25,5 +26,7 @@ router.route("/:id").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentW
 
 // Private (Admin): Toggle publish status
 router.route("/:id/publish").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentPublish), togglePublish);
+
+router.delete("/:id", protect, requirePermission(ADMIN_PERMISSIONS.contentDelete), deletePortfolio);
 
 export default router;

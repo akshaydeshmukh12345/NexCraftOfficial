@@ -5,6 +5,7 @@ import {
   createService,
   updateService,
   deleteService,
+  publishService,
 } from "../controllers/service.controller.js";
 import { protect, requirePermission } from "../middleware/auth.middleware.js";
 import { ADMIN_PERMISSIONS } from "../config/admin-permissions.js";
@@ -25,5 +26,7 @@ router.route("/:id").patch(protect, requirePermission(ADMIN_PERMISSIONS.contentW
 
 // Private (Admin): Delete/deactivate service
 router.route("/:id").delete(protect, requirePermission(ADMIN_PERMISSIONS.contentDelete), deleteService);
+
+router.patch("/:id/publish", protect, requirePermission(ADMIN_PERMISSIONS.contentPublish), publishService);
 
 export default router;

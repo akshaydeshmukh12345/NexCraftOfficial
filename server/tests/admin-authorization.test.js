@@ -27,6 +27,9 @@ import contactRoutes from "../routes/contact.routes.js";
 import serviceRoutes from "../routes/service.routes.js";
 import portfolioRoutes from "../routes/portfolio.routes.js";
 import testimonialRoutes from "../routes/testimonial.routes.js";
+import insightRoutes from "../routes/insight.routes.js";
+import newsletterRoutes from "../routes/newsletter.routes.js";
+import adminPrivacyRoutes from "../routes/admin.privacy.routes.js";
 import faqRoutes from "../routes/faq.routes.js";
 import Admin from "../models/Admin.js";
 import { createAdminAccountHandlers } from "../controllers/admin.accounts.controller.js";
@@ -664,4 +667,20 @@ test("existing route guards distinguish public, read, write, publish, delete and
   assertPermission(faqRoutes, "/:id", "patch", ADMIN_PERMISSIONS.contentWrite);
   assertPermission(faqRoutes, "/:id", "delete", ADMIN_PERMISSIONS.contentDelete);
   assertPermission(faqRoutes, "/:id/toggle", "patch", ADMIN_PERMISSIONS.contentPublish);
+});
+
+test("CMS mutations and newsletter addresses require the appropriate admin permissions", () => {
+  const permissions = ADMIN_PERMISSIONS;
+  assertPermission(enquiryRoutes, "/:id", "patch", permissions.enquiriesUpdate);
+  assertPermission(serviceRoutes, "/:id/publish", "patch", permissions.contentPublish);
+  assertPermission(portfolioRoutes, "/:id", "delete", permissions.contentDelete);
+  assertPermission(insightRoutes, "/admin/list", "get", permissions.contentRead);
+  assertPermission(insightRoutes, "/", "post", permissions.contentWrite);
+  assertPermission(insightRoutes, "/images", "post", permissions.contentWrite);
+  assertPermission(insightRoutes, "/:id", "patch", permissions.contentWrite);
+  assertPermission(insightRoutes, "/:id/publish", "patch", permissions.contentPublish);
+  assertPermission(insightRoutes, "/:id", "delete", permissions.contentDelete);
+  assertPermission(adminPrivacyRoutes, "/", "get", permissions.contentRead);
+  assertPermission(adminPrivacyRoutes, "/", "put", permissions.contentWrite);
+  assertPermission(newsletterRoutes, "/subscribers", "get", permissions.contactsRead);
 });
