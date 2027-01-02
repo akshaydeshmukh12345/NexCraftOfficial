@@ -50,6 +50,9 @@ const enquirySchema = new Schema(
       },
     ],
 
+    projectType: { type: String, trim: true, maxlength: 100 },
+    preferredContactMethod: { type: String, enum: ["", "Email", "Phone", "WhatsApp"] },
+
     // Project description
     projectDescription: {
       type: String,
@@ -117,6 +120,17 @@ const enquirySchema = new Schema(
       enum: ["new", "contacted", "qualified", "proposal", "won", "lost"],
       default: "new",
     },
+
+    notesLog: [{
+      body: { type: String, required: true, maxlength: 3000 },
+      at: { type: Date, default: Date.now },
+    }],
+    followUps: [{
+      title: { type: String, required: true, maxlength: 160 },
+      date: { type: String, required: true },
+      done: { type: Boolean, default: false },
+      createdAt: { type: Date, default: Date.now },
+    }],
 
     // Admin notes
     adminNotes: {

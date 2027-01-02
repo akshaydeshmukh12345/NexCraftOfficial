@@ -1,3 +1,5 @@
+import { invite, revoke } from "../controllers/portal.controller.js";
+import { rateLimit } from "../middleware/rateLimit.middleware.js";
 import express from "express";
 import { clients, projects, team, createClientFromWonEnquiry, exportClients, exportProjects, exportTeam } from "../controllers/admin.workspace.controller.js";
 import { activity } from "../controllers/admin.activity.controller.js";
@@ -18,6 +20,10 @@ router.get("/projects", requirePermission(ADMIN_PERMISSIONS.projectsRead), proje
 router.get("/projects/export.csv", requirePermission(ADMIN_PERMISSIONS.projectsRead), exportProjects);
 router.post("/projects", requirePermission(ADMIN_PERMISSIONS.projectsWrite), projects.create);
 router.get("/projects/:id", requirePermission(ADMIN_PERMISSIONS.projectsRead), projects.read);
+router.post("/projects/:id/portal", requirePermission(ADMIN_PERMISSIONS.projectsWrite),
+  requirePermission(ADMIN_PERMISSIONS.clientsRead),
+  rateLimit({ scope: "portal-invite", windowMs: 900000, max: 20 }), invite);
+router.delete("/projects/:id/portal", requirePermission(ADMIN_PERMISSIONS.projectsWrite), revoke);
 router.patch("/projects/:id", requirePermission(ADMIN_PERMISSIONS.projectsWrite), projects.update);
 router.delete("/projects/:id", requirePermission(ADMIN_PERMISSIONS.projectsWrite), projects.remove);
 router.get("/team", requirePermission(ADMIN_PERMISSIONS.teamRead), team.list);

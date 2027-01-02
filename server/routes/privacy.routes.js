@@ -1,10 +1,13 @@
 import express from "express";
 
-import { getPublicPrivacyPolicy } from "../controllers/privacyPolicy.controller.js";
+import { privacy, terms } from "../controllers/privacyPolicy.controller.js";
 
 const router = express.Router();
 
 // Public: published privacy policy (or the unpublished placeholder state).
-router.get("/", getPublicPrivacyPolicy);
+router.get("/", privacy.getPublic);
+
+export const termsRoutes = express.Router();
+termsRoutes.get("/", terms.getPublic);
 
 export default router;

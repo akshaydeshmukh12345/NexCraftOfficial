@@ -1,3 +1,5 @@
+import ApiError from "../utils/ApiError.js";
+import { text } from "../validators/helpers.js";
 import mongoose from "mongoose";
 
 import Enquiry from "../models/Enquiry.js";
@@ -97,6 +99,8 @@ export const submitEnquiry = asyncHandler(async (req, res) => {
     phone: payload.phone,
     company: payload.company,
     selectedServices: resolvedServices,
+    projectType: payload.projectType,
+    preferredContactMethod: payload.preferredContactMethod,
     projectDescription: payload.projectDescription,
     projectGoals: payload.projectGoals,
     targetAudience: payload.targetAudience,
@@ -135,7 +139,8 @@ export const submitEnquiry = asyncHandler(async (req, res) => {
 // @route   GET /api/enquiries
 // @access  Private (Admin)
 export const getEnquiries = asyncHandler(async (req, res) => {
-  const filter = {};
+  const reminders = req.query.view === "followUps";
+  const filter = reminders ? { "followUps.done": false } : {};
   const status = pickAllowed(req.query.status, ENQUIRY_STATUSES);
 
   if (status) {
@@ -159,7 +164,7 @@ export const getEnquiries = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
-      .select("-__v"),
+      .select(reminders ? "followUps" : "-__v"),
     Enquiry.countDocuments(filter),
   ]);
 
@@ -189,8 +194,30 @@ export const getEnquiryById = asyncHandler(async (req, res) => {
 });
 
 export const updateEnquiry = asyncHandler(async (req, res) => {
-  const patch = validateEnquiryEdit(req.body);
-  const enquiry = await Enquiry.findByIdAndUpdate(req.params.id, { $set: patch }, {
+  const { note, followUp, completeFollowUp } = req.body;
+  const filter = { _id: req.params.id };
+  let update;
+  if (note !== undefined) {
+    const body = text(note, { field: "Working note", required: true, max: 3000 });
+    update = { $push: { notesLog: { body, at: new Date() } } };
+  } else if (followUp !== undefined) {
+    const title = text(followUp?.title, { field: "Follow-up", required: true, max: 160 });
+    const date = text(followUp?.date, { field: "Due date", required: true, max: 10 });
+    const parsed = new Date(date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(+parsed) || parsed.toISOString().slice(0, 10) !== date) {
+      throw ApiError.badRequest("Enter a valid due date.");
+    }
+    update = { $push: { followUps: { title, date, done: false, createdAt: new Date() } } };
+  } else if (completeFollowUp !== undefined) {
+    if (!mongoose.isObjectIdOrHexString(completeFollowUp?.id) || typeof completeFollowUp.done !== "boolean") {
+      throw ApiError.badRequest("Choose a follow-up and its completion status.");
+    }
+    filter["followUps._id"] = completeFollowUp.id;
+    update = { $set: { "followUps.$.done": completeFollowUp.done } };
+  } else {
+    update = { $set: validateEnquiryEdit(req.body) };
+  }
+  const enquiry = await Enquiry.findOneAndUpdate(filter, update, {
     returnDocument: "after", runValidators: true,
   }).select("-__v");
   if (!enquiry) return res.status(404).json({ success: false, message: "Enquiry not found" });

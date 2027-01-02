@@ -1,3 +1,5 @@
+import { generateBrief } from "../controllers/brief.controller.js";
+import { rateLimit } from "../middleware/rateLimit.middleware.js";
 import express from "express";
 import {
   getDashboardStats,
@@ -14,6 +16,8 @@ const router = express.Router();
 
 // Every dashboard endpoint is admin-only.
 router.use(protect, requirePermission(ADMIN_PERMISSIONS.dashboardRead));
+
+router.post("/brief", rateLimit({ scope: "gemini-brief", max: 10, windowMs: 900000 }), generateBrief);
 
 // @route   GET /api/admin/dashboard/stats
 router.route("/stats").get(getDashboardStats);

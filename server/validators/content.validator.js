@@ -158,22 +158,35 @@ export function validatePortfolioUpdate(body = {}) {
 
 // -------------------------------------------------------------- testimonial
 
+function testimonialPhoto(value) {
+  const url = text(value, { field: "Client photo URL", max: 2048 });
+  if (!url || /^\/api\/insights\/images\/[a-f0-9]{24}$/.test(url)) return url;
+  if (!url.startsWith("https://") || !URL.canParse(url) || new URL(url).username || new URL(url).password) {
+    throw ApiError.badRequest("Use a public HTTPS URL for the client photo");
+  }
+  return url;
+}
+
+function testimonialRating(value) {
+  if (value == null || value === "") return { rating: null, ratingConfirmed: false };
+  if (![1, 2, 3, 4, 5, "1", "2", "3", "4", "5"].includes(value)) {
+    throw ApiError.badRequest("Choose a whole rating from 1 to 5");
+  }
+  return { rating: Number(value), ratingConfirmed: true };
+}
+
 export function validateTestimonialCreate(body = {}) {
   return {
     name: text(body.name, { field: "Name", required: true, max: 200 }),
     title: text(body.title, { field: "Role", max: 200 }),
+    photoUrl: testimonialPhoto(body.photoUrl),
     company: text(body.company, { field: "Company", max: 200 }),
     content: text(body.content, {
       field: "Content",
       required: true,
       max: 5000,
     }),
-    rating: numberInRange(body.rating, {
-      field: "Rating",
-      min: 1,
-      max: 5,
-      fallback: 5,
-    }),
+    ...testimonialRating(body.rating),
     project: objectId(body.project, { field: "Project" }),
     order: numberInRange(body.order, {
       field: "Order",
@@ -199,6 +212,7 @@ export function validateTestimonialUpdate(body = {}) {
     payload.title = text(body.title, { field: "Role", max: 200 });
   }
 
+  if (has(body, "photoUrl")) payload.photoUrl = testimonialPhoto(body.photoUrl);
   if (has(body, "company")) {
     payload.company = text(body.company, { field: "Company", max: 200 });
   }
@@ -212,12 +226,7 @@ export function validateTestimonialUpdate(body = {}) {
   }
 
   if (has(body, "rating")) {
-    payload.rating = numberInRange(body.rating, {
-      field: "Rating",
-      min: 1,
-      max: 5,
-      fallback: 5,
-    });
+    Object.assign(payload, testimonialRating(body.rating));
   }
 
   if (has(body, "project")) {
@@ -358,7 +367,7 @@ function validatePrivacySections(value) {
 
   if (value.length > MAX_PRIVACY_SECTIONS) {
     throw ApiError.badRequest(
-      `A privacy policy can contain at most ${MAX_PRIVACY_SECTIONS} sections`,
+      `A legal page can contain at most ${MAX_PRIVACY_SECTIONS} sections`,
     );
   }
 

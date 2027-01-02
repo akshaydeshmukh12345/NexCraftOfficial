@@ -31,7 +31,8 @@ export const getTestimonials = asyncHandler(async (req, res) => {
       .sort({ order: 1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)
-      .select("-__v -project"),
+      .select("-__v")
+      .populate({ path: "project", match: { isPublished: true }, select: "category -_id" }),
     Testimonial.countDocuments(filter),
   ]);
 

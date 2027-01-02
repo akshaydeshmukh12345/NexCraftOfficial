@@ -18,8 +18,7 @@ const privacySectionSchema = new Schema(
   { _id: false },
 );
 
-// Singleton-style document identified by `key: "privacy"`, so the public page
-// and the admin editor always read and write the same legal record.
+// Separate legal documents share a schema and have unique, immutable keys.
 const privacyPolicySchema = new Schema(
   {
     key: {

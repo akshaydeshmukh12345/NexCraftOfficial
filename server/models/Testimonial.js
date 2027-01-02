@@ -19,6 +19,8 @@ const testimonialSchema = new Schema(
       trim: true,
     },
 
+    photoUrl: { type: String, trim: true, maxlength: 2048 },
+
     content: {
       type: String,
       required: [true, "Testimonial content is required"],
@@ -28,8 +30,11 @@ const testimonialSchema = new Schema(
       type: Number,
       min: [1, "Rating must be at least 1"],
       max: [5, "Rating must be at most 5"],
-      default: 5,
+      default: null,
     },
+
+    // Older records defaulted to five even without client feedback.
+    ratingConfirmed: { type: Boolean, default: false },
 
     // Project reference (optional)
     project: {

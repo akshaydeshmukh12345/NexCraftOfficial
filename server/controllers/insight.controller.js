@@ -197,10 +197,11 @@ export const getInsights = asyncHandler(async (req, res) => {
 
   const { page, limit, skip } = getPagination(req.query);
 
+  const order = { publishedAt: -1, createdAt: -1, _id: -1 };
   const [insights, total, featuredInsight, categoryRecords] = await Promise.all(
     [
       Insight.find(filter)
-        .sort({ featured: -1, publishedAt: -1, createdAt: -1, _id: -1 })
+        .sort(req.query.sort === "latest" ? order : { featured: -1, ...order })
         .skip(skip)
         .limit(limit)
         .select("-content -__v"),
@@ -210,7 +211,7 @@ export const getInsights = asyncHandler(async (req, res) => {
       Insight.findOne({
         ...filter,
         featured: true,
-      }).sort({ publishedAt: -1, createdAt: -1, _id: -1 }).select("-content -__v"),
+      }).sort(order).select("-content -__v"),
 
       Insight.distinct("category", { isPublished: true }),
     ],

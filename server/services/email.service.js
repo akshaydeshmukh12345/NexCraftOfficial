@@ -117,6 +117,19 @@ async function sendMessage(message) {
   }
 }
 
+export function sendPortalCode(email, code) {
+  return sendMessage({
+    to: email,
+    subject: "Your NexCraft project access code",
+    text: [
+      "Open " + config.clientOrigins[0] + "/portal to view your project.",
+      "Your single-use code is " + code,
+      "It expires in 15 minutes. Do not share it.",
+      "If you were not expecting this invitation, please ignore it.",
+    ].join("\n\n"),
+  });
+}
+
 export function sendNewsletterConfirmation(email) {
   return sendMessage({
     to: email,
@@ -166,6 +179,10 @@ export async function sendEnquiryNotification(enquiry) {
       `Reference: ${enquiry.referenceId || enquiry._id}`,
       `Client: ${enquiry.clientName}`,
       `Email: ${enquiry.email}`,
+      enquiry.phone ? `Phone: ${enquiry.phone}` : null,
+      enquiry.preferredContactMethod ? `Preferred contact: ${enquiry.preferredContactMethod}` : null,
+      enquiry.projectType ? `Project type: ${enquiry.projectType}` : null,
+      ...(enquiry.referenceUrls || []).map(url => `Reference link: ${url}`),
       enquiry.company ? `Company: ${enquiry.company}` : null,
       enquiry.budget ? `Budget: ${enquiry.budget}` : null,
       enquiry.timeline ? `Timeline: ${enquiry.timeline}` : null,

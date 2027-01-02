@@ -29,7 +29,7 @@ import portfolioRoutes from "../routes/portfolio.routes.js";
 import testimonialRoutes from "../routes/testimonial.routes.js";
 import insightRoutes from "../routes/insight.routes.js";
 import newsletterRoutes from "../routes/newsletter.routes.js";
-import adminPrivacyRoutes from "../routes/admin.privacy.routes.js";
+import adminPrivacyRoutes, { adminTermsRoutes } from "../routes/admin.privacy.routes.js";
 import faqRoutes from "../routes/faq.routes.js";
 import Admin from "../models/Admin.js";
 import { createAdminAccountHandlers } from "../controllers/admin.accounts.controller.js";
@@ -682,5 +682,7 @@ test("CMS mutations and newsletter addresses require the appropriate admin permi
   assertPermission(insightRoutes, "/:id", "delete", permissions.contentDelete);
   assertPermission(adminPrivacyRoutes, "/", "get", permissions.contentRead);
   assertPermission(adminPrivacyRoutes, "/", "put", permissions.contentWrite);
+  assertPermission(adminTermsRoutes, "/", "get", permissions.contentRead);
+  assertPermission(adminTermsRoutes, "/", "put", permissions.contentWrite);
   assertPermission(newsletterRoutes, "/subscribers", "get", permissions.contactsRead);
 });
