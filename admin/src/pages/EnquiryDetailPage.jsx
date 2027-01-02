@@ -1,7 +1,7 @@
 import { getAdminUser } from "../auth";
 import { ADMIN_PERMISSION, hasPermission } from "../permissions";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -44,6 +44,8 @@ const BRIEF_FIELDS = [
   ["company", "Company"],
   ["email", "Email"],
   ["phone", "Phone"],
+  ["preferredContactMethod", "Preferred contact method"],
+  ["projectType", "Project type"],
   ["budget", "Budget"],
   ["timeline", "Timeline"],
   ["targetAudience", "Target audience"],
@@ -211,8 +213,7 @@ export default function EnquiryDetailPage() {
     enquiryMeta,
     enquiryEdits,
     setEnquiryMeta,
-    addEnquiryNoteLog,
-    addFollowUp,
+
     recordEnquiryStatus,
     createProjectRecord,
   } = useWorkspace();
@@ -256,12 +257,15 @@ export default function EnquiryDetailPage() {
   const team = data?.team || [];
   const projects = data?.projects || [];
 
-  const meta = enquiryMeta[id] || {
-    assignee: "",
-    followUpDate: "",
-    followUps: [],
-    statusHistory: [],
-    notesLog: [],
+  const { reloadReminders } = useOutletContext();
+  const activity = useAdminMutation();
+  const local = enquiryMeta[id] || {};
+  const meta = {
+    ...local,
+    notesLog: [...(enquiry?.notesLog || []), ...(local.notesLog || [])]
+      .sort((a, b) => new Date(b.at) - new Date(a.at)),
+    followUps: [...(enquiry?.followUps || []), ...(local.followUps || [])]
+      .sort((a, b) => Number(a.done) - Number(b.done) || a.date.localeCompare(b.date)),
   };
   const canEdit = hasPermission(getAdminUser(), ADMIN_PERMISSION.enquiriesUpdate);
   const canConvert = canEdit && hasPermission(getAdminUser(), ADMIN_PERMISSION.projectsWrite)
@@ -328,31 +332,39 @@ export default function EnquiryDetailPage() {
     if (result.ok) await reload();
   }
 
-  function addLocalNote(event) {
-    event.preventDefault();
-    if (!noteBody.trim()) return;
-    addEnquiryNoteLog(id, noteBody.trim());
-    setNoteBody("");
-    setLocalNotice("Local note added to the workspace history.");
+  async function saveActivity(payload, message) {
+    if (!canEdit || activity.pending) return false;
+    const result = await activity.run(() => adminApi.updateEnquiry(id, payload));
+    if (!result.ok) return false;
+    reload();
+    if (!payload.note) reloadReminders();
+    setLocalNotice(message);
+    return true;
   }
 
-  function addFollowUpEntry(event) {
+  async function addNote(event) {
+    event.preventDefault();
+    if (noteBody.trim() && await saveActivity({ note: noteBody.trim() }, "Working note saved.")) {
+      setNoteBody("");
+    }
+  }
+
+  async function addFollowUpEntry(event) {
     event.preventDefault();
     if (!followDate) return;
-    addFollowUp(id, {
-      title: followTitle.trim() || "Follow up with the client",
-      date: followDate,
-      done: false,
-    });
-    setFollowTitle("");
-    setLocalNotice("Follow-up scheduled in the local CRM.");
+    const followUp = { title: followTitle.trim() || "Follow up with the client", date: followDate };
+    if (await saveActivity({ followUp }, "Follow-up scheduled.")) setFollowTitle("");
   }
 
-  function toggleFollowUp(followUp) {
+  function toggleFollowUp(item) {
+    if (item._id) {
+      return saveActivity({ completeFollowUp: { id: item._id, done: !item.done } },
+        item.done ? "Follow-up reopened." : "Follow-up completed.");
+    }
+    // Keep previously saved browser-only reminders local.
     setEnquiryMeta(id, {
-      followUps: (meta.followUps || []).map((item) =>
-        item.id === followUp.id ? { ...item, done: !item.done } : item,
-      ),
+      followUps: (local.followUps || []).map(entry =>
+        entry.id === item.id ? { ...entry, done: !entry.done } : entry),
     });
   }
 
@@ -426,7 +438,7 @@ export default function EnquiryDetailPage() {
 
   const history = [
     ...(meta.statusHistory || []).map((item) => ({
-      id: item.id,
+      id: item._id || item.id,
       at: item.at,
       icon: CheckCircle2,
       tone: "emerald",
@@ -436,7 +448,7 @@ export default function EnquiryDetailPage() {
         : "First recorded stage",
     })),
     ...(meta.followUps || []).map((item) => ({
-      id: item.id,
+      id: item._id || item.id,
       at: item.createdAt,
       icon: CalendarClock,
       tone: "violet",
@@ -444,11 +456,11 @@ export default function EnquiryDetailPage() {
       body: formatDate(item.date),
     })),
     ...(meta.notesLog || []).map((item) => ({
-      id: item.id,
+      id: item._id || item.id,
       at: item.at,
       icon: MessageSquare,
       tone: "gold",
-      title: "Local note added",
+      title: item._id ? "Working note added" : "Local note added",
       body: item.body,
     })),
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -473,10 +485,10 @@ export default function EnquiryDetailPage() {
         </div>
       )}
 
-      {(statusMutation.error || notesMutation.error || convertMutation.error) && (
+      {(activity.error || statusMutation.error || notesMutation.error || convertMutation.error) && (
         <div style={{ marginBottom: 14 }}>
           <Notice tone="danger">
-            {statusMutation.error || notesMutation.error || convertMutation.error}
+            {activity.error || statusMutation.error || notesMutation.error || convertMutation.error}
           </Notice>
         </div>
       )}
@@ -676,9 +688,8 @@ export default function EnquiryDetailPage() {
                 <header className="panel-head">
                   <div>
                     <h2>Follow-ups</h2>
-                    <p>Scheduled in the local CRM workspace, not sent to the client.</p>
+                    <p>Team reminders are saved with this enquiry. No email is sent.</p>
                   </div>
-                  <LocalBadge />
                 </header>
                 <div className="panel-body">
                   <form className="form-grid" onSubmit={addFollowUpEntry}>
@@ -699,7 +710,7 @@ export default function EnquiryDetailPage() {
                       />
                     </Field>
                     <div className="field field--full" style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-                      <Button type="submit" icon={Plus}>
+                      <Button type="submit" icon={Plus} disabled={!canEdit || activity.pending}>
                         Add follow-up
                       </Button>
                     </div>
@@ -717,7 +728,7 @@ export default function EnquiryDetailPage() {
                   ) : (
                     <ul className="followup-list">
                       {meta.followUps.map((followUp) => (
-                        <li className="followup-item" key={followUp.id}>
+                        <li className="followup-item" key={followUp._id || followUp.id}>
                           <span className="followup-date">
                             {followUp.date?.slice(8, 10)}
                             <em>{formatDate(followUp.date).slice(3, 6)}</em>
@@ -728,10 +739,11 @@ export default function EnquiryDetailPage() {
                             </strong>
                             <span>
                               {formatDate(followUp.date)}
+                              {!followUp._id && " (local)"}
                               {followUp.done ? " · completed" : followUp.date < todayISO() ? " · overdue" : ""}
                             </span>
                           </div>
-                          <Button variant="ghost" size="sm" onClick={() => toggleFollowUp(followUp)}>
+                          <Button variant="ghost" size="sm" disabled={!canEdit || activity.pending} onClick={() => toggleFollowUp(followUp)}>
                             {followUp.done ? "Reopen" : "Mark done"}
                           </Button>
                         </li>
@@ -745,12 +757,11 @@ export default function EnquiryDetailPage() {
                 <header className="panel-head">
                   <div>
                     <h2>Working notes</h2>
-                    <p>A dated local log for context the enquiry record cannot store.</p>
+                    <p>Dated notes shared with the team on this enquiry.</p>
                   </div>
-                  <LocalBadge />
                 </header>
                 <div className="panel-body">
-                  <form onSubmit={addLocalNote} className="note-form">
+                  <form onSubmit={addNote} className="note-form">
                     <textarea
                       rows={3}
                       value={noteBody}
@@ -760,7 +771,7 @@ export default function EnquiryDetailPage() {
                     />
                     <div className="row row--between">
                       <span className="subtle">{noteBody.length}/1200</span>
-                      <Button type="submit" icon={MessageSquare} disabled={!noteBody.trim()}>
+                      <Button type="submit" icon={MessageSquare} disabled={!canEdit || activity.pending || !noteBody.trim()}>
                         Add note
                       </Button>
                     </div>
@@ -770,14 +781,14 @@ export default function EnquiryDetailPage() {
 
                   {(meta.notesLog || []).length === 0 ? (
                     <p className="subtle" style={{ margin: 0 }}>
-                      No local notes yet.
+                      No notes yet.
                     </p>
                   ) : (
                     <ul className="note-list">
                       {meta.notesLog.map((note) => (
-                        <li className="note-item" key={note.id}>
+                        <li className="note-item" key={note._id || note.id}>
                           <div className="note-head">
-                            <span>Local note</span>
+                            <span>{note._id ? "Working note" : "Local note"}</span>
                             <span>{formatRelative(note.at)}</span>
                           </div>
                           <p>{note.body}</p>
@@ -795,7 +806,7 @@ export default function EnquiryDetailPage() {
               <header className="panel-head">
                 <div>
                   <h2>Activity history</h2>
-                  <p>Real status changes plus locally recorded follow-ups and notes.</p>
+                  <p>Stage changes, follow-ups and working notes.</p>
                 </div>
                 <LocalBadge label="Mixed sources" />
               </header>
@@ -804,7 +815,7 @@ export default function EnquiryDetailPage() {
                   <EmptyState
                     icon={Sparkles}
                     title="No activity recorded yet"
-                    description="Stage changes, follow-ups and local notes will build a timeline here."
+                    description="Stage changes, follow-ups and notes will build a timeline here."
                     compact
                   />
                 ) : (
@@ -954,7 +965,7 @@ export default function EnquiryDetailPage() {
               <strong>{(meta.followUps || []).length}</strong>
             </div>
             <div className="stat-row">
-              <span>Local notes</span>
+              <span>Working notes</span>
               <strong>{(meta.notesLog || []).length}</strong>
             </div>
             <div className="stat-row">
@@ -963,9 +974,8 @@ export default function EnquiryDetailPage() {
             </div>
             <div className="quote-preview" style={{ marginTop: 12, padding: 14 }}>
               <p className="subtle" style={{ margin: 0 }}>
-                Enquiry details and internal notes write through the existing API.
-                Assignment, follow-ups and the working-note log are stored
-                in this browser.
+                New notes and follow-ups are saved with the enquiry.
+                Assignments and older entries marked local stay in this browser.
               </p>
             </div>
           </section>

@@ -47,8 +47,8 @@ export default function AdminSidebar({
           .join(" ")}
       >
         <div className="sidebar-brand">
-          <NavLink to="/" className="brand" onClick={onCloseMobile}>
-            <span className="brand-mark">NC</span>
+          <NavLink to="/" aria-label="NexCraft Studio console" className="brand" onClick={onCloseMobile}>
+            <img className="brand-mark" src="/nexcraft.png" alt="" />
             <span className="brand-copy">
               <strong>NexCraft</strong>
               <em>Studio console</em>

@@ -8,7 +8,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { adminApi } from "../api";
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
+import useAdminMutation from "../hooks/useAdminMutation";
+import { adminApi, allPages } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import {
   AdminState,
@@ -22,14 +25,44 @@ import {
 import { PROJECT_STAGES, findStage, todayISO } from "../constants";
 import { formatDate } from "../format";
 
+function PortalControls({ project, client }) {
+  const action = useAdminMutation();
+  const admin = getAdminUser();
+  if (!hasPermission(admin, ADMIN_PERMISSION.projectsWrite)) return null;
+  const eligible = hasPermission(admin, ADMIN_PERMISSION.clientsRead) &&
+    client?.status === "active" && client.email && project.status !== "archived" && !project.archived;
+
+  function changeAccess(send) {
+    const confirmText = send
+      ? "Send a single-use code to " + client.email + " for " + project.name + "? This ends any previous access."
+      : "End access to " + project.name + " and cancel outstanding codes?";
+    if (!window.confirm(confirmText)) return;
+    action.run(() => send ? adminApi.invitePortal(project._id, client) : adminApi.revokePortal(project._id),
+      { successMessage: send ? "Code sent. It expires in 15 minutes." : "Access revoked." });
+  }
+
+  return (
+    <Panel title="Client access" description="Share the project name, service, status, stage, progress and dates for one hour.">
+      <div className="row wrap">
+        {eligible ? (
+          <Button disabled={action.pending} onClick={() => changeAccess(true)}>Send access code</Button>
+        ) : <span className="subtle">Sending requires client read permission and an active linked client with email.</span>}
+        <Button variant="ghost" disabled={action.pending} onClick={() => changeAccess(false)}>Revoke access</Button>
+      </div>
+      {action.error && <p role="alert">{action.error}</p>}
+      {action.success && <p role="status">{action.success}</p>}
+    </Panel>
+  );
+}
+
 export default function PortalPage() {
   const [selectedId, setSelectedId] = useState("");
 
   const loader = useCallback(async () => {
     const [projectsResult, clientsResult, teamResult] = await Promise.all([
-      adminApi.projects({ page: 1, limit: 100, sort: "newest" }).catch(() => ({ data: [] })),
-      adminApi.clients({ page: 1, limit: 100, sort: "name" }).catch(() => ({ data: [] })),
-      adminApi.team({ page: 1, limit: 100, sort: "name" }).catch(() => ({ data: [] })),
+      allPages(params => adminApi.projects({ ...params, sort: "newest" })),
+      allPages(params => adminApi.clients({ ...params, sort: "name" })).catch(() => ({ data: [] })),
+      allPages(params => adminApi.team({ ...params, sort: "name" })).catch(() => ({ data: [] })),
     ]);
     return {
       projects: projectsResult.data || [],
@@ -45,7 +78,7 @@ export default function PortalPage() {
 
   const project =
     projects.find((item) => item.id === selectedId) || projects[0] || null;
-  const client = clients.find((item) => item.id === project?.clientId);
+  const client = clients.find((item) => item.id === project?.clientId || item._id === project?.clientId);
   const owner = team.find((member) => member.id === project?.ownerId);
   const projectTeam = (project?.teamIds || [])
     .map((id) => team.find((member) => member.id === id))
@@ -57,7 +90,7 @@ export default function PortalPage() {
         <PageHeader
           eyebrow="DELIVERY"
           title="Client portal preview."
-          description="See exactly what a client would see for a live project — built from your workspace records."
+          description="Choose a project to manage client access."
           meta={<><span>No projects yet</span><span>Preview is empty until work exists</span></>}
           actions={
             <Button to="/projects?new=1" icon={FolderKanban}>
@@ -81,8 +114,7 @@ export default function PortalPage() {
         <div className="local-banner" style={{ marginTop: 16 }}>
           <MonitorSmartphone size={16} aria-hidden="true" />
           <span>
-            <strong>Design preview.</strong> The portal does not exist for clients yet.
-            Once a project is created, its real record powers this preview.
+            Link an active client with email to a project to send a portal code.
           </span>
         </div>
       </AdminState>
@@ -126,7 +158,7 @@ export default function PortalPage() {
       <PageHeader
         eyebrow="DELIVERY"
         title="Client portal preview."
-        description="The read-only experience a client will receive. It is generated from the selected workspace project, with no sample data."
+        description="Manage access to the selected project and review workspace details."
         meta={
           <>
             <span>{projects.length} project{projects.length === 1 ? "" : "s"} loaded</span>
@@ -159,6 +191,8 @@ export default function PortalPage() {
         }
       />
 
+      <PortalControls key={project.id} project={project} client={client} />
+
       <div className="portal-preview-shell">
         <div className="portal-preview-bar">
           <span>
@@ -172,7 +206,7 @@ export default function PortalPage() {
 
         <div className="portal-top">
           <div className="portal-brand">
-            <span className="portal-brand-mark">NC</span>
+            <img className="portal-brand-mark" src="/nexcraft.png" alt="" />
             <div>
               <strong>NexCraft</strong>
               <span>Client studio</span>
@@ -325,9 +359,7 @@ export default function PortalPage() {
       <div className="local-banner" style={{ marginTop: 16 }}>
         <ShieldCheck size={16} aria-hidden="true" />
         <span>
-          <strong>Design preview only.</strong> This portal is not yet available to
-          clients. It reads the selected workspace project and never exposes internal notes,
-          budget references or private admin data.
+          <strong>Internal preview.</strong> This workspace preview includes more detail than the live client page.
         </span>
       </div>
 
@@ -338,13 +370,11 @@ export default function PortalPage() {
         >
           <ul className="check-list">
             <li>Project status, progress and timeline</li>
-            <li>Open next steps and the assigned team</li>
-            <li>Shared updates, files and approvals</li>
+            <li>Project name, service and current stage</li>
             <li>No internal notes, budget references, leads or admin controls</li>
           </ul>
           <p className="subtle" style={{ margin: "12px 0 0" }}>
-            A full portal needs authentication, per-client access and a backend read
-            endpoint. This screen demonstrates the intended experience.
+            Clients enter their emailed code at /portal. Team details, updates, files and approvals remain internal.
           </p>
         </Panel>
       </div>

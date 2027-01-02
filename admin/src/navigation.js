@@ -5,6 +5,7 @@ import {
   BookOpen,
   Briefcase,
   Calculator,
+  FileText,
   FolderKanban,
   GaugeCircle,
   HelpCircle,
@@ -17,6 +18,7 @@ import {
   Settings,
   Sparkles,
   Users,
+  UserRoundPlus,
   UsersRound,
 } from "lucide-react";
 import { ADMIN_PERMISSION, hasPermission } from "./permissions";
@@ -64,6 +66,7 @@ export const navGroups = [
       { label: "Portfolio", to: "/portfolio", icon: Image, requiredPermission: ADMIN_PERMISSION.contentRead },
       { label: "Testimonials", to: "/testimonials", icon: MessageSquareQuote, requiredPermission: ADMIN_PERMISSION.contentRead },
       { label: "FAQs", to: "/faqs", icon: HelpCircle, requiredPermission: ADMIN_PERMISSION.contentRead },
+      { label: "Terms & Conditions", to: "/terms", icon: FileText, requiredPermission: ADMIN_PERMISSION.contentRead },
       { label: "Privacy Policy", to: "/privacy-policy", icon: ShieldCheck, requiredPermission: ADMIN_PERMISSION.contentRead },
     ],
   },
@@ -78,6 +81,12 @@ export const navGroups = [
   {
     label: "System",
     items: [
+      {
+        label: "Team Access",
+        to: "/team-access",
+        icon: UserRoundPlus,
+        requiredPermission: ADMIN_PERMISSION.accountsManage,
+      },
       {
         label: "Activity log",
         to: "/activity",
@@ -110,11 +119,13 @@ export const routeLabels = {
   projects: "Projects",
   clients: "Clients",
   team: "Team",
+  "team-access": "Team Access",
   services: "Services",
   insights: "Insights",
   portfolio: "Portfolio",
   testimonials: "Testimonials",
   faqs: "FAQs",
+  terms: "Terms & Conditions",
   "privacy-policy": "Privacy Policy",
   analytics: "Analytics",
   audit: "Website audit",

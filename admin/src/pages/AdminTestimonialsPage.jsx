@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { API_BASE_URL } from "../config/urls";
 import { adminApi } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import useAdminMutation from "../hooks/useAdminMutation";
@@ -36,8 +37,9 @@ const EMPTY_FORM = {
   name: "",
   title: "",
   company: "",
+  photoUrl: "",
   content: "",
-  rating: 5,
+  rating: "",
   order: 0,
 };
 
@@ -55,10 +57,22 @@ function seedForm(initial) {
       form[key] = initial[key];
     }
   });
+  if (!initial.ratingConfirmed) form.rating = "";
   return form;
 }
 
+function ClientPhoto({ name, url }) {
+  const [failed, setFailed] = useState("");
+  const src = url?.startsWith("/api/insights/images/") ? API_BASE_URL + url : url;
+  if (!src || failed === src || (!url.startsWith("/") && !url.startsWith("https://"))) {
+    return <Avatar name={name} />;
+  }
+  return <img src={src} alt="" width={44} height={44} referrerPolicy="no-referrer"
+    style={{ borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} onError={() => setFailed(src)} />;
+}
+
 function Stars({ rating, size = 13 }) {
+  if (!rating) return <small>No confirmed rating</small>;
   const value = Math.max(0, Math.min(5, Number(rating) || 0));
   return (
     <span className="stars" aria-label={`${value} out of 5`}>
@@ -78,22 +92,37 @@ function Stars({ rating, size = 13 }) {
 function TestimonialForm({ initial, submitLabel, pending, onSubmit, onCancel }) {
   const [form, setForm] = useState(() => seedForm(initial));
 
+  const upload = useAdminMutation();
+  async function uploadPhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5242880) {
+      upload.setError("Choose a JPEG, PNG or WebP up to 5 MB.");
+      return;
+    }
+    const response = await upload.run(() => adminApi.uploadInsightImage(file));
+    if (response.ok) setForm(current => ({ ...current, photoUrl: response.result.url }));
+  }
+
   function update(event) {
     const { name, value } = event.target;
     setForm((current) => ({
       ...current,
-      [name]: name === "rating" || name === "order" ? Number(value) || 0 : value,
+      [name]: name === "order" ? Number(value) || 0 : value,
     }));
   }
 
   function submit(event) {
     event.preventDefault();
+    if (upload.pending || pending) return;
     onSubmit({
       name: form.name.trim(),
       title: form.title.trim(),
       company: form.company.trim(),
+      photoUrl: form.photoUrl.trim(),
       content: form.content.trim(),
-      rating: Math.max(1, Math.min(5, Number(form.rating) || 5)),
+      ...(form.rating || initial?.ratingConfirmed ? { rating: form.rating ? Number(form.rating) : null } : {}),
       order: Number(form.order) || 0,
     });
   }
@@ -113,8 +142,11 @@ function TestimonialForm({ initial, submitLabel, pending, onSubmit, onCancel }) 
         >
           <input name="company" value={form.company} onChange={update} maxLength={200} />
         </Field>
-        <Field label="Rating">
+        <Field label="Client rating (optional)" hint={initial?.rating && !initial.ratingConfirmed
+          ? "Previously saved " + initial.rating + "/5. Select only if confirmed by the client."
+          : "Only select a score provided by the client."}>
           <select name="rating" value={form.rating} onChange={update}>
+            <option value="">No public rating</option>
             {[5, 4, 3, 2, 1].map((value) => (
               <option key={value} value={value}>
                 {value} / 5
@@ -128,6 +160,23 @@ function TestimonialForm({ initial, submitLabel, pending, onSubmit, onCancel }) 
         >
           <input name="order" type="number" min="0" value={form.order} onChange={update} />
         </Field>
+        <Field label="Client photo (optional)" hint="Only upload approved public photos. JPEG, PNG or WebP up to 5 MB.">
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending || upload.pending} onChange={uploadPhoto} />
+        </Field>
+        <div className="field--full">
+          {upload.pending && <p role="status">Uploading photo...</p>}
+          {upload.error && <Notice tone="danger">{upload.error}</Notice>}
+          {!form.photoUrl.startsWith("/api/insights/images/") && (
+            <Field label="Or use a public HTTPS photo URL">
+              <input name="photoUrl" type="url" pattern="https://.+" value={form.photoUrl} onChange={update}
+                disabled={upload.pending} maxLength={2048} />
+            </Field>
+          )}
+          {form.photoUrl && <Button type="button" disabled={upload.pending}
+            onClick={() => { upload.reset(); setForm(current => ({ ...current, photoUrl: "" })); }}>
+            Remove photo
+          </Button>}
+        </div>
         <Field label="Quote" required className="field--full">
           <textarea
             name="content"
@@ -148,7 +197,7 @@ function TestimonialForm({ initial, submitLabel, pending, onSubmit, onCancel }) 
             “{form.content.trim() || "The client quote will appear here."}”
           </blockquote>
           <figcaption>
-            <Avatar name={form.name || "Client"} />
+            <ClientPhoto name={form.name || "Client"} url={form.photoUrl} />
             <div>
               <strong>{form.name || "Client name"}</strong>
               <span>{[form.title, form.company].filter(Boolean).join(" · ") || "Role"}</span>
@@ -199,7 +248,7 @@ export default function AdminTestimonialsPage() {
   }, [data, page]);
 
   const publishedHere = testimonials.filter((item) => item.isPublished).length;
-  const rated = testimonials.filter((item) => Number(item.rating) > 0);
+  const rated = testimonials.filter((item) => item.ratingConfirmed && Number(item.rating) > 0);
   const averageRating = rated.length
     ? (rated.reduce((sum, item) => sum + Number(item.rating), 0) / rated.length).toFixed(1)
     : "—";
@@ -384,10 +433,10 @@ export default function AdminTestimonialsPage() {
           {testimonials.map((testimonial) => (
             <div key={testimonial._id} className="stack" style={{ gap: 8 }}>
               <figure className="quote-preview">
-                <Stars rating={testimonial.rating} />
+                <Stars rating={testimonial.ratingConfirmed && testimonial.rating} />
                 <blockquote style={{ marginTop: 10 }}>“{testimonial.content}”</blockquote>
                 <figcaption>
-                  <Avatar name={testimonial.name} />
+                  <ClientPhoto name={testimonial.name} url={testimonial.photoUrl} />
                   <div style={{ flex: 1 }}>
                     <strong>{testimonial.name}</strong>
                     <span>

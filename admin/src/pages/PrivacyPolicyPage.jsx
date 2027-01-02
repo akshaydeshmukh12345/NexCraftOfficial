@@ -39,6 +39,27 @@ const EMPTY_FORM = {
   sections: [],
 };
 
+// Editor-only starting copy. Nothing is persisted until an authorised save.
+const TERMS_DRAFT = {
+  ...EMPTY_FORM,
+  title: "Terms & Conditions",
+  intro: "These terms describe how to use the NexCraft website and how we plan digital projects with clients. Please review your written proposal for the details of your engagement.",
+  sections: [
+    { heading: "Using this website", body: "You may browse our services, articles and portfolio to evaluate our work. Please use the forms for genuine enquiries and avoid activities that disrupt the website or interfere with other visitors." },
+    { heading: "Enquiries and proposals", body: "An enquiry starts a conversation. Before work begins, we agree on the scope, budget, delivery schedule and the person responsible for approvals. Please flag any difference between your brief and the proposal before accepting it." },
+    { heading: "Deliverables and responsibilities", body: "The project proposal identifies what we will deliver and which materials or access we need from you. Please provide accurate information and make sure you have permission to share any copy, logos, footage or other assets." },
+    { heading: "Fees and third-party costs", body: "Refer to the accepted quote for fees, payment dates and included expenses. Check whether your budget includes domain names, hosting, paid media, stock assets and software subscriptions. Ask us to clarify any additional costs before approving them." },
+    { heading: "Schedules and feedback", body: "We plan delivery around the agreed milestones. Delays in access, content or approvals can affect those dates. Please consolidate feedback through your nominated contact so that we can review changes together." },
+    { heading: "Revisions and additional work", body: "Your proposal sets out the review rounds and tasks included. If you request a new feature or a change in direction, we will discuss the impact on cost and delivery before proceeding." },
+    { heading: "Ownership and licences", body: "Check the project agreement for rights to final deliverables, working files and reusable components. Third-party fonts, images, music and software may have their own licence terms. Please ask before reusing portfolio material." },
+    { heading: "Changes, cancellations and refunds", body: "Send requests to pause or cancel a project in writing with your project reference. We will review completed work, outstanding commitments and any applicable refund arrangements with you under the agreed project terms." },
+    { heading: "Handover and ongoing support", body: "The agreed handover plan identifies final files, credentials and documentation. Please check your proposal for any maintenance, hosting, support periods or updates after delivery." },
+    { heading: "Privacy and access", body: "Our Privacy Policy describes how we handle personal information. Please keep passwords and sensitive customer information out of public forms and agree on a secure way to share access with our team." },
+  ],
+  contactTitle: "Questions about these terms?",
+  contactBody: "Send us your question and include a project or proposal reference where available.",
+};
+
 let sectionKeySeed = 0;
 function makeSection(seed = {}) {
   sectionKeySeed += 1;
@@ -99,7 +120,10 @@ function validateForm(payload) {
   return "";
 }
 
-export default function PrivacyPolicyPage() {
+export default function PrivacyPolicyPage({ terms = false }) {
+  const endpoint = terms ? "terms" : "privacy-policy";
+  const publicPath = terms ? "/terms" : "/privacy";
+  const label = terms ? TERMS_DRAFT.title : EMPTY_FORM.title;
   const admin = getAdminUser();
   const canPublish = hasPermission(admin, ADMIN_PERMISSION.contentPublish);
   const mutation = useAdminMutation();
@@ -107,16 +131,16 @@ export default function PrivacyPolicyPage() {
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loader = useCallback(() => adminApi.privacyPolicy(), []);
+  const loader = useCallback(() => adminApi.legalPage(endpoint), [endpoint]);
   const { data, loading, refreshing, error, reload } = useAdminData(loader);
   const record = data?.data;
   const canWrite = hasPermission(admin, ADMIN_PERMISSION.contentWrite) && (!record?.isPublished || canPublish);
 
   useEffect(() => {
     if (record) {
-      setForm(formFromRecord(record));
+      setForm(formFromRecord(terms && !record.exists ? TERMS_DRAFT : record));
     }
-  }, [record]);
+  }, [record, terms]);
 
   function updateField(event) {
     const { name, value, type, checked } = event.target;
@@ -162,7 +186,7 @@ export default function PrivacyPolicyPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!canWrite) return;
+    if (!canWrite || mutation.pending || refreshing) return;
     setNotice("");
     setFormError("");
     mutation.reset();
@@ -175,18 +199,18 @@ export default function PrivacyPolicyPage() {
     }
 
     const result = await mutation.run(
-      () => adminApi.updatePrivacyPolicy(payload),
+      () => adminApi.updateLegalPage(endpoint, payload),
       {
         successMessage: payload.isPublished
-          ? "Privacy Policy published to the public website."
-          : "Privacy Policy draft saved. The public page keeps the unpublished reference state.",
+          ? label + " published to the public website."
+          : label + " saved as an unpublished draft.",
       },
     );
 
     if (result.ok) {
       const saved = result.result?.data;
       if (saved) setForm(formFromRecord(saved));
-      setNotice(result.result?.message || "Privacy Policy saved.");
+      setNotice(result.result?.message || label + " saved.");
       reload();
     }
   }
@@ -203,11 +227,11 @@ export default function PrivacyPolicyPage() {
     <AdminState loading={loading} error={error} onRetry={reload}>
       <PageHeader
         eyebrow="CONTENT · LEGAL"
-        title="Privacy Policy page."
-        description="Edit the privacy policy shown on the public website. Until it is published, visitors see the unpublished reference state."
+        title={label}
+        description={terms ? "Review the draft against your business practices and obtain legal approval before publishing. Until then, visitors see a general project guide." : "Edit the privacy policy shown on the public website."}
         meta={
           <>
-            <span>{record?.isPublished ? "Published" : "Unpublished reference state"}</span>
+            <span>{record?.isPublished ? "Published" : "Unpublished"}</span>
             <span>{payloadPreview.sections.length} section{payloadPreview.sections.length === 1 ? "" : "s"}</span>
             <span>{wordCount} words</span>
             {record?.updatedAt && <span>Last saved {formatDateTime(record.updatedAt)}</span>}
@@ -218,7 +242,7 @@ export default function PrivacyPolicyPage() {
             <Button
               variant="ghost"
               icon={ExternalLink}
-              href={`${PUBLIC_SITE}/privacy`}
+              href={PUBLIC_SITE + publicPath}
               target="_blank"
               rel="noreferrer"
             >
@@ -279,7 +303,7 @@ export default function PrivacyPolicyPage() {
         <div className="stack">
           <Panel
             title="Page heading"
-            description="The kicker and title sit above the policy content on the dark green legal artboard."
+            description="The label, title and introduction appear above the numbered sections."
           >
             <div className="form-grid">
               <Field label="Kicker" hint="Small uppercase label above the title.">
@@ -300,7 +324,7 @@ export default function PrivacyPolicyPage() {
                   maxLength={160}
                   required
                   disabled={!canWrite}
-                  placeholder="Privacy Policy"
+                  placeholder={label}
                 />
               </Field>
               <Field
@@ -318,7 +342,7 @@ export default function PrivacyPolicyPage() {
               </Field>
               <Field
                 label="Publishing state"
-                hint="Only published policies replace the reference placeholder on the public page."
+                hint="Unchecking this and saving removes the published text from the website."
               >
                 <span className="check privacy-editor-check">
                   <input
@@ -328,13 +352,13 @@ export default function PrivacyPolicyPage() {
                     onChange={updateField}
                     disabled={!canWrite || !canPublish}
                   />
-                  <span>Publish this policy on the public website</span>
+                  <span>Publish this page on the public website</span>
                 </span>
               </Field>
               <Field
                 label="Intro / summary"
                 className="field--full"
-                hint="Supports blank-line paragraphs, bullet or numbered lists, **bold**, *italic*, links and ## subheadings."
+                hint="Use a new line for each paragraph and start bullet points with a dash."
               >
                 <textarea
                   name="intro"
@@ -343,15 +367,15 @@ export default function PrivacyPolicyPage() {
                   onChange={updateField}
                   maxLength={8000}
                   disabled={!canWrite}
-                  placeholder="A short plain-language summary of how NexCraft handles personal information."
+                  placeholder="Summarise what this page covers."
                 />
               </Field>
             </div>
           </Panel>
 
           <Panel
-            title="Policy sections"
-            description="Each section becomes a numbered part of the policy. Use the move arrows to reorder sections."
+            title={terms ? "Terms sections" : "Policy sections"}
+            description="Each section becomes a numbered part of the page. Use the move arrows to reorder sections."
             actions={
               <Button
                 size="sm"
@@ -368,9 +392,9 @@ export default function PrivacyPolicyPage() {
               <div className="privacy-editor-empty">
                 <ShieldCheck size={22} aria-hidden="true" />
                 <div>
-                  <strong>No policy sections yet.</strong>
+                  <strong>No sections yet.</strong>
                   <p>
-                    Add a section for each part of the policy, then publish when
+                    Add a section for each part of the page, then publish when
                     the copy is approved.
                   </p>
                 </div>
@@ -426,7 +450,7 @@ export default function PrivacyPolicyPage() {
                           }
                           maxLength={180}
                           disabled={!canWrite}
-                          placeholder="Information we collect"
+                          placeholder={terms ? "Scope of work" : "Information we collect"}
                         />
                       </Field>
                       <Field
@@ -443,7 +467,7 @@ export default function PrivacyPolicyPage() {
                           }
                           maxLength={20000}
                           disabled={!canWrite}
-                          placeholder={"Write the policy copy here.\n\nUse blank lines for new paragraphs and “- ” for bullet points."}
+                          placeholder={"Write the section here.\n\nUse blank lines for new paragraphs and “- ” for bullet points."}
                         />
                       </Field>
                     </div>
@@ -455,7 +479,7 @@ export default function PrivacyPolicyPage() {
 
           <Panel
             title="Contact block"
-            description="Optional closing block for privacy questions or data requests."
+            description="Optional closing block for questions about this page."
           >
             <div className="form-grid">
               <Field label="Contact heading">
@@ -491,20 +515,39 @@ export default function PrivacyPolicyPage() {
                   onChange={updateField}
                   maxLength={8000}
                   disabled={!canWrite}
-                  placeholder="Questions about this policy or your personal data can be sent to us by email."
+                  placeholder="Tell visitors how to contact you."
                 />
               </Field>
             </div>
           </Panel>
         </div>
 
+        {terms && (
+          <details className="panel" style={{ padding: 18, overflowWrap: "anywhere" }}>
+            <summary style={{ cursor: "pointer" }}>Preview current terms</summary>
+            <small>{payloadPreview.kicker}</small>
+            <h2>{payloadPreview.title}</h2>
+            <small>{payloadPreview.lastUpdated}</small>
+            <p style={{ whiteSpace: "pre-line" }}>{payloadPreview.intro}</p>
+            {payloadPreview.sections.map((section, index) => (
+              <section key={index}>
+                <h3>{index + 1}. {section.heading}</h3>
+                <p style={{ whiteSpace: "pre-line" }}>{section.body}</p>
+              </section>
+            ))}
+            <h3>{payloadPreview.contactTitle}</h3>
+            <p>{payloadPreview.contactEmail}</p>
+            <p style={{ whiteSpace: "pre-line" }}>{payloadPreview.contactBody}</p>
+          </details>
+        )}
+
         <div className="privacy-editor-savebar">
           <div>
             <strong>{form.isPublished ? "Published changes go live on save." : "Draft mode"}</strong>
             <span>
               {form.isPublished
-                ? "Visitors will see this content on /privacy as soon as you save."
-                : "Saving keeps the unpublished reference state on /privacy."}
+                ? "Saving publishes this content on " + publicPath + "."
+                : "Saving leaves this page unpublished."}
             </span>
           </div>
           <Button

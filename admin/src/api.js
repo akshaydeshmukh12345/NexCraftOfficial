@@ -53,6 +53,8 @@ export async function allPages(load) {
 }
 
 export const adminApi = {
+  generateBrief: inputs => request(apiClient.post("/api/admin/dashboard/brief", inputs, { timeout: 50000 }),
+    "Unable to generate a brief. Please try again."),
   subscribers: (params) =>
     request(apiClient.get("/api/newsletter/subscribers", { params: query(params) }), "Unable to load subscribers."),
   createService: (payload) =>
@@ -140,6 +142,13 @@ export const adminApi = {
   createClient: (payload) => request(apiClient.post("/api/admin/workspace/clients", payload), "Unable to create client."),
   updateClient: (id, payload) => request(apiClient.patch(`/api/admin/workspace/clients/${id}`, payload), "Unable to update client."),
   deleteClient: (id) => request(apiClient.delete(`/api/admin/workspace/clients/${id}`), "Unable to delete client."),
+  invitePortal: (id, client) => request(apiClient.post(
+    "/api/admin/workspace/projects/" + encodeURIComponent(id) + "/portal",
+    { clientId: client._id, email: client.email },
+  ), "Unable to send portal code."),
+  revokePortal: id => request(apiClient.delete(
+    "/api/admin/workspace/projects/" + encodeURIComponent(id) + "/portal",
+  ), "Unable to revoke access."),
   projects: (params) => request(apiClient.get("/api/admin/workspace/projects", { params: query(params) }), "Unable to load projects."),
   project: (id) => request(apiClient.get(`/api/admin/workspace/projects/${id}`), "Unable to load this project."),
   createProject: (payload) => request(apiClient.post("/api/admin/workspace/projects", payload), "Unable to create project."),
@@ -308,16 +317,16 @@ export const adminApi = {
     ),
 
   // Legal pages -----------------------------------------------------------
-  privacyPolicy: () =>
+  legalPage: (page) =>
     request(
-      apiClient.get("/api/admin/privacy-policy"),
-      "Unable to load the privacy policy.",
+      apiClient.get("/api/admin/" + page),
+      "Unable to load the legal page.",
     ),
 
-  updatePrivacyPolicy: (payload) =>
+  updateLegalPage: (page, payload) =>
     request(
-      apiClient.put("/api/admin/privacy-policy", payload),
-      "Unable to save the privacy policy.",
+      apiClient.put("/api/admin/" + page, payload),
+      "Unable to save the legal page.",
     ),
 };
 

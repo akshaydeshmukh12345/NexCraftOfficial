@@ -233,7 +233,7 @@ export default function AdminLoginPage() {
 
       <aside className="login-aside">
         <div className="login-brand">
-          <span className="brand-mark">NC</span>
+          <img className="brand-mark" src="/nexcraft.png" alt="" />
           <div>
             <strong>NexCraft</strong>
             <span>Studio console</span>

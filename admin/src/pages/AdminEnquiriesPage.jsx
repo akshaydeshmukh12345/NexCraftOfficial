@@ -21,7 +21,7 @@ import {
   PageHeader,
   StatusPill,
 } from "../components";
-import { ENQUIRY_STAGES, findStage } from "../constants";
+import { ENQUIRY_STAGES, findStage, todayISO } from "../constants";
 import { downloadCsv, formatDate, formatDateTime, percent } from "../format";
 import { useWorkspace } from "../workspace";
 
@@ -36,6 +36,9 @@ function matchesText(enquiry, query) {
     enquiry.phone,
     enquiry.company,
     enquiry.projectDescription,
+    enquiry.adminNotes,
+    ...(enquiry.notesLog || []).map(note => note.body),
+    ...(enquiry.followUps || []).map(task => task.title),
     ...(enquiry.serviceNames || []),
     ...(enquiry.selectedServices || []),
   ]
@@ -140,6 +143,7 @@ export default function AdminEnquiriesPage() {
   const { enquiryMeta } = useWorkspace();
   const [search, setSearch] = useState("");
   const [service, setService] = useState("");
+  const [follow, setFollow] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sort, setSort] = useState("newest");
@@ -174,11 +178,18 @@ export default function AdminEnquiriesPage() {
   }, []);
 
   const { data, loading, refreshing, error, reload } = useAdminData(loader);
-  const enquiries = data?.enquiries || [];
+  const enquiries = useMemo(() => (data?.enquiries || []).map(enquiry => {
+    const local = enquiryMeta[enquiry._id] || {};
+    return {
+      ...enquiry,
+      notesLog: [...(enquiry.notesLog || []), ...(local.notesLog || [])],
+      followUps: [...(enquiry.followUps || []), ...(local.followUps || [])],
+    };
+  }), [data, enquiryMeta]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, service, dateFrom, dateTo, sort, statusParam, pageSize]);
+  }, [search, service, follow, dateFrom, dateTo, sort, statusParam, pageSize]);
 
   const serviceOptions = useMemo(() => {
     const names = new Set();
@@ -191,13 +202,17 @@ export default function AdminEnquiriesPage() {
   const base = useMemo(
     () =>
       enquiries.filter((enquiry) => {
-        if (!matchesText(enquiry, search)) return false;
+        if (!matchesText(enquiry, search.trim())) return false;
+        const open = enquiry.followUps.filter(item => !item.done);
+        if (follow === "due" && !open.some(item => item.date <= todayISO())) return false;
+        if (follow === "upcoming" && !open.some(item => item.date > todayISO())) return false;
+        if (follow === "none" && open.length) return false;
         if (service && !(enquiry.serviceNames || []).includes(service)) return false;
         if (dateFrom && enquiry.createdAt?.slice(0, 10) < dateFrom) return false;
         if (dateTo && enquiry.createdAt?.slice(0, 10) > dateTo) return false;
         return true;
       }),
-    [enquiries, search, service, dateFrom, dateTo],
+    [enquiries, search, service, follow, dateFrom, dateTo],
   );
 
   const counts = useMemo(() => {
@@ -228,7 +243,7 @@ export default function AdminEnquiriesPage() {
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const hasFilters = Boolean(search || service || dateFrom || dateTo || status);
+  const hasFilters = Boolean(search || service || follow || dateFrom || dateTo || status);
   const assigneeOf = (id) => enquiryMeta?.[id]?.assignee || "";
 
   function setStatus(next) {
@@ -240,6 +255,7 @@ export default function AdminEnquiriesPage() {
 
   function clearFilters() {
     setSearch("");
+    setFollow("");
     setService("");
     setDateFrom("");
     setDateTo("");
@@ -264,6 +280,8 @@ export default function AdminEnquiriesPage() {
         Received: enquiry.createdAt || "",
         Description: enquiry.projectDescription || "",
         "Internal notes": enquiry.adminNotes || "",
+        "Working notes": enquiry.notesLog.map(n => [n.at, n.body].join(" ")).join(" | "),
+        "Follow-ups": enquiry.followUps.map(f => [f.date, f.done ? "Done" : "Open", f.title].join(" ")).join(" | "),
       })),
     );
     setExported(ok ? `${filtered.length} enquiries exported to CSV.` : "There is nothing to export in this view.");
@@ -332,7 +350,7 @@ export default function AdminEnquiriesPage() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name, company, reference, service or brief…"
+            placeholder="Search leads, services, notes or follow-ups…"
           />
         </label>
 
@@ -345,6 +363,15 @@ export default function AdminEnquiriesPage() {
                 {name}
               </option>
             ))}
+          </select>
+        </label>
+
+        <label className="select-field">
+          <select value={follow} onChange={event => setFollow(event.target.value)} aria-label="Filter follow-ups">
+            <option value="">All follow-ups</option>
+            <option value="due">Due or overdue</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="none">No open follow-ups</option>
           </select>
         </label>
 

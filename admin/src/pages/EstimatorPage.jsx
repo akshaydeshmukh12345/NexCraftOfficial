@@ -23,6 +23,12 @@ import {
   ESTIMATE_INTEGRATIONS,
   ESTIMATE_PROJECT_TYPES,
 } from "../constants";
+import { Link } from "react-router-dom";
+import { getAdminUser } from "../auth";
+import { ADMIN_PERMISSION, hasPermission } from "../permissions";
+import { adminApi, allPages } from "../api";
+import useAdminData from "../hooks/useAdminData";
+import useAdminMutation from "../hooks/useAdminMutation";
 import { downloadText } from "../format";
 
 const STEPS = [
@@ -94,7 +100,49 @@ function buildSummary(form) {
   return { score, weeksLow, weeksHigh, design, text: lines.join("\n") };
 }
 
+const loadEnquiries = () => allPages(adminApi.enquiries);
+
+function SaveScope({ text }) {
+  const { data, error, loading, reload } = useAdminData(loadEnquiries);
+  const mutation = useAdminMutation();
+  const [id, setId] = useState("");
+  const [saved, setSaved] = useState(null);
+  const unchanged = saved?.id === id && saved.text === text;
+
+  async function save() {
+    const { ok } = await mutation.run(() => adminApi.updateEnquiry(id, { note: text }));
+    if (ok) setSaved({ id, text });
+  }
+
+  if (loading) return <p role="status">Loading enquiries...</p>;
+  if (error) return <p role="alert">{error} <Button onClick={reload}>Retry</Button></p>;
+  if (!data?.data?.length) return <p className="subtle">No enquiries available to attach this scope to.</p>;
+
+  return (
+    <div className="field" style={{ marginTop: 16 }}>
+      <label className="field-label" htmlFor="scope-enquiry">Save as a working note</label>
+      <select id="scope-enquiry" value={id} disabled={mutation.pending}
+        onChange={event => { setId(event.target.value); mutation.reset(); }}>
+        <option value="">Choose an enquiry</option>
+        {data.data.map(item => (
+          <option key={item._id} value={item._id}>{item.clientName} - {item.referenceId || item.email || item._id}</option>
+        ))}
+      </select>
+      <div className="row wrap">
+        <Button size="sm" onClick={save} disabled={!id || mutation.pending || unchanged}>
+          {mutation.pending ? "Saving..." : "Save to enquiry"}
+        </Button>
+        {unchanged && <span role="status">Scope saved. <Link to={`/enquiries/${id}`}>View enquiry</Link></span>}
+      </div>
+      {mutation.error && <span role="alert">{mutation.error}</span>}
+    </div>
+  );
+}
+
 export default function EstimatorPage() {
+  const user = getAdminUser();
+  const canSaveScope = hasPermission(user, ADMIN_PERMISSION.enquiriesRead)
+    && hasPermission(user, ADMIN_PERMISSION.enquiriesUpdate);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     projectType: ESTIMATE_PROJECT_TYPES[0],
@@ -364,6 +412,8 @@ export default function EstimatorPage() {
                   </Button>
                 </div>
 
+                {canSaveScope && <SaveScope text={summary.text} />}
+
                 <div className="estimate-lock">
                   <strong>
                     <Info size={13} aria-hidden="true" /> Planning aid, not a quote
@@ -461,8 +511,8 @@ export default function EstimatorPage() {
           <div className="local-banner">
             <Calculator size={16} aria-hidden="true" />
             <span>
-              <strong>Planning aid.</strong> The estimator stores nothing. Download or
-              copy the scope to include it in a proposal or brief.
+              <strong>Planning aid.</strong> Copy or download your scope for a proposal.
+              {canSaveScope && " You can also save it to an enquiry from Summary."}
             </span>
           </div>
         </aside>

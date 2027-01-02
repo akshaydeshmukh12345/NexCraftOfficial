@@ -213,13 +213,16 @@
   height: 40px;
   place-items: center;
   border-radius: 12px;
-  background: linear-gradient(140deg, #d8b98c, #a9854f);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  color: #17281f;
-  font-family: var(--font-display);
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  padding: 3px;
+  background: #eef4ff;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark { transition: transform .35s ease; }
+  :is(.brand, .login-brand):is(:hover, :focus-visible) .brand-mark {
+    transform: rotate(-8deg);
+  }
 }
 
 .brand-copy {

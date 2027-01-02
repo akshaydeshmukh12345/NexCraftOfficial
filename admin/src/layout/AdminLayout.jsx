@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { CalendarClock, FileText, Inbox, Mail } from "lucide-react";
 
-import { adminApi } from "../api";
+import { adminApi, allPages } from "../api";
 import useAdminData from "../hooks/useAdminData";
 import { clearSession, getAdminUser } from "../auth";
 import { ADMIN_PERMISSION, hasPermission } from "../permissions";
@@ -40,6 +40,20 @@ export default function AdminLayout() {
   );
   const { data } = useAdminData(statsLoader);
   const stats = data?.data;
+  const loadReminders = useCallback(() => canReadEnquiries
+    ? allPages(params => adminApi.enquiries({ ...params, view: "followUps" }))
+    : Promise.resolve(null), [canReadEnquiries]);
+  const { data: reminders, reload: reloadReminders, error: reminderError } = useAdminData(loadReminders);
+  const due = useMemo(() => {
+    if (!canReadEnquiries) return [];
+    const today = todayISO();
+    const entries = [...(reminders?.data || []), ...Object.entries(enquiryMeta || {})
+      .map(([_id, meta]) => ({ _id, followUps: meta.followUps }))];
+    return entries.flatMap(({ _id, followUps }) => (followUps || [])
+      .filter(item => !item.done && item.date && item.date <= today)
+      .map(item => ({ ...item, enquiryId: _id })))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [reminders, enquiryMeta, canReadEnquiries]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -94,16 +108,7 @@ export default function AdminLayout() {
       0,
       (stats?.totalTestimonials || 0) - (stats?.publishedTestimonials || 0),
     );
-    const today = todayISO();
-    const dueFollowUps = Object.entries(enquiryMeta || {}).reduce(
-      (count, [, meta]) =>
-        count +
-        (meta.followUps || []).filter(
-          (followUp) => followUp.date && followUp.date <= today,
-        ).length,
-      0,
-    );
-
+    const dueFollowUps = due.length;
     if (newEnquiries && canReadEnquiries) {
       items.push({
         id: "new-enquiries",
@@ -132,7 +137,7 @@ export default function AdminLayout() {
         icon: CalendarClock,
         tone: "violet",
         title: `${dueFollowUps} follow-up${dueFollowUps === 1 ? "" : "s"} due`,
-        body: "Scheduled in the local CRM workspace",
+        body: "Open tasks due today or earlier",
         to: "/enquiries",
       });
     }
@@ -149,7 +154,7 @@ export default function AdminLayout() {
     }
 
     return items;
-  }, [stats, enquiryMeta, canReadEnquiries, canReadContacts, canReadContent]);
+  }, [stats, due, canReadEnquiries, canReadContacts, canReadContent]);
 
   async function handleLogout() {
     try {
@@ -190,7 +195,7 @@ export default function AdminLayout() {
 
         <main className="app-content">
           <div className="page-transition" key={location.pathname}>
-            <Outlet />
+            <Outlet context={{ due, reloadReminders, reminderError }} />
           </div>
         </main>
 

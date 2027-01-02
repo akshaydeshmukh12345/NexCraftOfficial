@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useCallback } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -30,7 +30,7 @@ import {
   Progress,
   StatusPill,
 } from "../components";
-import { ENQUIRY_STAGES, PROJECT_STAGES, findStage, todayISO } from "../constants";
+import { ENQUIRY_STAGES, PROJECT_STAGES, findStage } from "../constants";
 import { formatDate, formatRelative, percent } from "../format";
 import { useWorkspace } from "../workspace";
 
@@ -94,9 +94,9 @@ function AttentionGroup({ title, items, empty, icon: Icon }) {
 export default function OverviewPage() {
   const statsLoader = useCallback(() => adminApi.stats(), []);
   const { data, loading, refreshing, error, reload } = useAdminData(statsLoader);
+  const { due, reminderError } = useOutletContext();
   const { audits, enquiryMeta } = useWorkspace();
   const stats = data?.data || {};
-  const today = todayISO();
 
   const clientsTotal = Number(stats.clientsTotal) || 0;
   const clientsByStatus = stats.clientsByStatus || {};
@@ -143,21 +143,12 @@ export default function OverviewPage() {
       to: "/contacts?status=new",
     }));
 
-  const localFollowUps = useMemo(() => {
-    const items = [];
-    Object.entries(enquiryMeta || {}).forEach(([id, meta]) => {
-      (meta.followUps || []).forEach((followUp) => {
-        if (followUp.done || !followUp.date || followUp.date > today) return;
-        items.push({
-          id: followUp.id,
-          title: followUp.title || "Enquiry follow-up",
-          meta: `${formatDate(followUp.date)} · ${meta.assignee || "Unassigned"}`,
-          to: `/enquiries/${id}`,
-        });
-      });
-    });
-    return items.slice(0, 4);
-  }, [enquiryMeta, today]);
+  const dueFollowUps = due.slice(0, 4).map(item => ({
+    id: item._id || item.id,
+    title: item.title,
+    meta: [formatDate(item.date), enquiryMeta[item.enquiryId]?.assignee].filter(Boolean).join(" - "),
+    to: "/enquiries/" + item.enquiryId,
+  }));
 
   const healthRows = [
     {
@@ -299,8 +290,8 @@ export default function OverviewPage() {
           <AttentionGroup
             title="Follow-ups due"
             icon={CalendarClock}
-            items={localFollowUps}
-            empty="No follow-ups due in the local CRM."
+            items={dueFollowUps}
+            empty={reminderError || "No follow-ups due."}
           />
         </Panel>
       </div>
@@ -519,7 +510,7 @@ export default function OverviewPage() {
         <Sparkles size={16} aria-hidden="true" />
         <span>
           <strong>Live workspace data.</strong> Clients, projects and team members are
-          stored in the workspace database. Local audits, briefs and CRM follow-ups
+          stored in the workspace database. Local audits and briefs
           remain in this browser.
         </span>
       </div>

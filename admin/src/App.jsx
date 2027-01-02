@@ -34,6 +34,9 @@ const AuditDetailPage = lazy(() => import("./pages/AuditDetailPage"));
 const EstimatorPage = lazy(() => import("./pages/EstimatorPage"));
 const PortalPage = lazy(() => import("./pages/PortalPage"));
 const BriefAssistantPage = lazy(() => import("./pages/BriefAssistantPage"));
+const TeamAccess = lazy(() =>
+  import("./pages/SettingsPage").then(({ TeamAccess }) => ({ default: TeamAccess })),
+);
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const ActivityPage = lazy(() => import("./pages/ActivityPage"));
 
@@ -104,14 +107,16 @@ const router = createBrowserRouter([
       route("portfolio", <PortfolioPage />, "Portfolio", "Draft, review and publish case studies.", ADMIN_PERMISSION.contentRead),
       route("testimonials", <TestimonialsPage />, "Testimonials", "Manage client feedback and consent.", ADMIN_PERMISSION.contentRead),
       route("faqs", <FaqsPage />, "FAQs", "Manage the public FAQ page.", ADMIN_PERMISSION.contentRead),
-      route("privacy-policy", <PrivacyPolicyPage />, "Privacy Policy", "Edit the public privacy policy page.", ADMIN_PERMISSION.contentRead),
+      route("terms", <PrivacyPolicyPage key="terms" terms />, "Terms & Conditions", "Manage the public terms page.", ADMIN_PERMISSION.contentRead),
+      route("privacy-policy", <PrivacyPolicyPage key="privacy" />, "Privacy Policy", "Edit the public privacy policy page.", ADMIN_PERMISSION.contentRead),
       route("analytics", <AnalyticsPage />, "Analytics", "Traffic, conversion and pipeline performance.", ADMIN_PERMISSION.dashboardRead),
       route("audit", <AuditPage />, "Website audit", "Performance and search audit reports.", ADMIN_PERMISSION.dashboardRead),
       route("audit/:id", <AuditDetailPage />, "Audit report", "Website audit results and history.", ADMIN_PERMISSION.dashboardRead),
       route("estimator", <EstimatorPage />, "Project estimator", "Guided project scoping and complexity review.", ADMIN_PERMISSION.clientsRead),
-      route("portal", <PortalPage />, "Client portal preview", "Preview the future client-facing project portal.", ADMIN_PERMISSION.projectsRead),
+      route("portal", <PortalPage />, "Client portal preview", "Review project details and manage client access.", ADMIN_PERMISSION.projectsRead),
       route("brief-assistant", <BriefAssistantPage />, "AI brief assistant", "Structure a project brief for human review.", ADMIN_PERMISSION.dashboardRead),
       route("activity", <ActivityPage />, "Activity log", "Admin activity across workspace clients, projects and team.", ADMIN_PERMISSION.activityRead),
+      route("team-access", <TeamAccess />, "Team Access", "Invite team members and approve admin accounts.", ADMIN_PERMISSION.accountsManage),
       route("settings", <SettingsPage />, "Settings", "Profile, preferences, roles and website configuration."),
     ],
   },

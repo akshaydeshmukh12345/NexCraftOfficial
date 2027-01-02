@@ -19,6 +19,8 @@ import {
   PageHeader,
   Panel,
 } from "../components";
+import { adminApi } from "../api";
+import useAdminMutation from "../hooks/useAdminMutation";
 import { downloadText } from "../format";
 import { useWorkspace } from "../workspace";
 
@@ -48,8 +50,12 @@ export default function BriefAssistantPage() {
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(brief || {}) }));
   const [notice, setNotice] = useState("");
 
-  const hasContent = Object.entries(form).some(
-    ([key, value]) => key !== "savedAt" && String(value || "").trim(),
+  const generation = useAdminMutation();
+  const [draft, setDraft] = useState(brief?.aiDraft || "");
+  const [source, setSource] = useState(brief?.aiSource || "");
+
+  const hasContent = Object.keys(EMPTY_FORM).some(
+    key => form[key]?.trim(),
   );
 
   const sections = useMemo(() => {
@@ -78,13 +84,28 @@ export default function BriefAssistantPage() {
     return lines.join("\n");
   }, [sections]);
 
+  const inputs = Object.fromEntries(Object.keys(EMPTY_FORM)
+    .filter(key => key !== "clientName").map(key => [key, form[key]]));
+  const changed = source !== JSON.stringify(inputs);
+
+  async function generate() {
+    if (draft && !window.confirm("Replace your current Gemini draft?")) return;
+    const result = await generation.run(() => adminApi.generateBrief(inputs));
+    if (result.ok) {
+      setDraft(result.result.data.draft);
+      setSource(JSON.stringify(inputs));
+      setNotice("");
+    }
+  }
+
   function update(event) {
     const { name, value } = event.target;
+    setNotice("");
     setForm((current) => ({ ...current, [name]: value }));
   }
 
   function handleSave() {
-    saveBrief(form);
+    saveBrief({ ...form, aiDraft: draft, aiSource: draft ? source : "" });
     setNotice("Brief saved to the local workspace.");
   }
 
@@ -97,6 +118,9 @@ export default function BriefAssistantPage() {
 
   function handleReset() {
     setForm(EMPTY_FORM);
+    setDraft("");
+    setSource("");
+    generation.reset();
     setNotice("");
   }
 
@@ -105,7 +129,7 @@ export default function BriefAssistantPage() {
       <PageHeader
         eyebrow="GROWTH"
         title="Turn a conversation into a clear brief."
-        description="A structured brief builder that runs entirely in your browser. It shapes your notes into a consistent format for human review — no external AI service is called."
+        description="Build a manual brief or ask Gemini for a separate, editable draft. Review it before sharing."
         meta={
           <>
             <span>{sections.length} completed section{sections.length === 1 ? "" : "s"}</span>
@@ -114,7 +138,7 @@ export default function BriefAssistantPage() {
         }
         actions={
           <>
-            <Button variant="ghost" icon={RefreshCw} onClick={handleReset}>
+            <Button variant="ghost" icon={RefreshCw} onClick={handleReset} disabled={generation.pending}>
               Clear
             </Button>
             <Button icon={Save} onClick={handleSave} disabled={!hasContent}>
@@ -272,8 +296,7 @@ export default function BriefAssistantPage() {
                 <div className="brief-note">
                   <Info size={14} aria-hidden="true" />
                   <span>
-                    This is a template-based draft for human review. No AI model,
-                    external service or automatic send is involved.
+                    This manual preview stays in your browser. Generating a Gemini draft leaves it intact.
                   </span>
                 </div>
               </div>
@@ -299,14 +322,34 @@ export default function BriefAssistantPage() {
             </Button>
           </div>
 
-          <div className="local-banner">
-            <FileText size={16} aria-hidden="true" />
-            <span>
-              <strong>Offline assistant.</strong> Saved briefs live in this browser.
-              A future AI integration would need a backend proxy and explicit review
-              before sending anything to a client.
-            </span>
-          </div>
+          <Panel title="Gemini draft" description="Add an objective to start. Generating or regenerating sends the project fields to Google Gemini. The client name field is excluded. Remove confidential details first.">
+            <div className="stack">
+              <div className="row wrap">
+                <Button icon={Sparkles} onClick={generate} disabled={!form.objective.trim() || generation.pending}>
+                  {generation.pending ? "Generating..." : draft ? "Regenerate with Gemini" : "Generate with Gemini"}
+                </Button>
+              </div>
+              {generation.error && <p role="alert">{generation.error}</p>}
+              {draft && changed && <p role="status">Inputs have changed since generation. Review this draft before using it.</p>}
+              {source && (
+                <>
+                  <Field label="Edit AI draft">
+                    <textarea rows={14} value={draft} disabled={generation.pending}
+                      onChange={event => { setDraft(event.target.value); setNotice(""); }} />
+                  </Field>
+                  <div className="row wrap">
+                    <CopyButton value={draft} label="Copy AI draft" />
+                    <Button variant="ghost" size="sm" icon={Download}
+                      onClick={() => downloadText("nexcraft-ai-brief.txt", draft)}>Download AI draft</Button>
+                  </div>
+                </>
+              )}
+              <div className="local-banner">
+                <FileText size={16} aria-hidden="true" />
+                <span>Save brief stores inputs and the AI draft in this browser. Nothing is sent to clients.</span>
+              </div>
+            </div>
+          </Panel>
         </div>
       </div>
     </>

@@ -66,8 +66,32 @@ const NOTIFICATIONS = [
   { id: "weeklyDigest", label: "Weekly digest", hint: "A summary of studio activity (local preference)." },
 ];
 
-function permissionLabel(permission) {
-  return permission.replace(":", " · ");
+const permissionGroups = {};
+for (const permission of TEAM_MEMBER_ASSIGNABLE_PERMISSIONS) {
+  const [module, action] = permission.split(":");
+  (permissionGroups[module] ??= []).push({ permission, action });
+}
+
+function PermissionGrid({ selected, onToggle }) {
+  return (
+    <div className="access-permissions">
+      {Object.entries(permissionGroups).map(([module, actions]) => (
+        <fieldset key={module}>
+          <legend>{module}</legend>
+          {actions.map(({ permission, action }) => (
+            <label key={permission}>
+              <input
+                type="checkbox"
+                checked={selected.includes(permission)}
+                onChange={() => onToggle(permission)}
+              />
+              {action}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+    </div>
+  );
 }
 
 function AdminInvitationsPanel() {
@@ -119,7 +143,7 @@ function AdminInvitationsPanel() {
     setCopyMessage("");
     const result = await mutation.run(
       () => adminApi.resendInvitation(invitation.id),
-      { successMessage: "Invitation resent with a new token." },
+      { successMessage: "New invitation code generated. The previous code is no longer valid." },
     );
     if (result.ok) {
       setCreated(result.result.data);
@@ -127,13 +151,13 @@ function AdminInvitationsPanel() {
     }
   }
 
-  async function copyInvitationLink() {
-    if (!inviteLink) return;
+  async function copyInvitation(value, label) {
+    if (!value) return;
     try {
-      await navigator.clipboard.writeText(inviteLink);
-      setCopyMessage("Invitation link copied to clipboard.");
+      await navigator.clipboard.writeText(value);
+      setCopyMessage(label + " copied to clipboard.");
     } catch {
-      setCopyMessage("Copy failed. Select and copy the link manually.");
+      setCopyMessage("Copy failed. Select and copy the code or link manually.");
     }
   }
 
@@ -142,20 +166,26 @@ function AdminInvitationsPanel() {
       () => adminApi.revokeInvitation(invitation.id),
       { successMessage: "Invitation revoked." },
     );
-    if (result.ok) await reload();
+    if (result.ok) {
+      if (created?.id === invitation.id) {
+        setCreated(null);
+        setCopyMessage("");
+      }
+      await reload();
+    }
   }
 
   return (
     <>
       <Panel
-        title="Invite a team member"
-        description="Owner-only invitation management. Invite a specific email address with a permitted role. Tokens are single-use, expire after 24 hours, and the new account stays pending until you approve it."
+        title="Invite a team member or co-admin"
+        description="Choose a role and send a single-use code to the recipient. They have 24 hours to redeem it on the login page and verify their email by OTP. Approve their account below to enable access."
       >
         {mutation.error && <Notice tone="danger">{mutation.error}</Notice>}
         {mutation.success && <Notice tone="success">{mutation.success}</Notice>}
         {created?.invitationToken && (
           <Notice tone="success">
-            <strong>Single-use invitation for {created.email}:</strong>
+            <strong>Invitation code for {created.email}</strong>
             <br />
             <code style={{ wordBreak: "break-all" }}>{created.invitationToken}</code>
             <br />
@@ -169,14 +199,20 @@ function AdminInvitationsPanel() {
                 : "Email delivery is not configured or failed; share this link or token securely with the invitee."}
             </span>
             <div className="form-actions" style={{ marginTop: 10 }}>
-              <Button type="button" size="sm" variant="ghost" onClick={copyInvitationLink}>
-                Copy invitation link
+              <Button size="sm" onClick={() => copyInvitation(created.invitationToken, "Code")}>
+                Copy code
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => copyInvitation(inviteLink, "Link")}>
+                Copy link
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>
+                Dismiss
               </Button>
             </div>
-            {copyMessage && <span className="subtle">{copyMessage}</span>}
+            {copyMessage && <span role="status" className="subtle">{copyMessage}</span>}
           </Notice>
         )}
-        <form className="admin-form" onSubmit={createInvitation}>
+        <form className="admin-form access-invite" onSubmit={createInvitation}>
           <div className="form-grid">
             <Field label="Recipient email">
               <input
@@ -187,7 +223,7 @@ function AdminInvitationsPanel() {
                 required
               />
             </Field>
-            <Field label="Permitted role">
+            <Field label="Permitted role" hint={PERMISSION_ROLES.find((option) => option.id === role)?.hint}>
               <select
                 className="select"
                 value={role}
@@ -198,7 +234,7 @@ function AdminInvitationsPanel() {
               >
                 {PERMISSION_ROLES.map((option) => (
                   <option key={option.id} value={option.id}>
-                    {option.label}
+                    {option.id === "admin" ? "Administrator (Co-admin)" : option.label}
                   </option>
                 ))}
               </select>
@@ -206,68 +242,62 @@ function AdminInvitationsPanel() {
           </div>
           {role === "team_member" && (
             <>
-              <span className="field-label" style={{ marginTop: 12 }}>Assigned permissions</span>
-              <div className="row wrap" style={{ gap: 10 }}>
-                {TEAM_MEMBER_ASSIGNABLE_PERMISSIONS.map((permission) => (
-                  <label key={permission} className="row" style={{ gap: 6 }}>
-                    <input
-                      type="checkbox"
-                      checked={permissions.includes(permission)}
-                      onChange={() => togglePermission(permission)}
-                    />
-                    <span>{permissionLabel(permission)}</span>
-                  </label>
-                ))}
+              <div className="access-permissions-heading">
+                <strong>Assigned permissions</strong>
+                <span>{permissions.length} selected</span>
               </div>
+              <PermissionGrid selected={permissions} onToggle={togglePermission} />
             </>
           )}
-          <div className="form-actions" style={{ marginTop: 12 }}>
+          <div className="form-actions">
             <Button type="submit" disabled={mutation.pending || !email.trim()}>
               Invite member
             </Button>
           </div>
         </form>
 
-        <AdminTable
-          head={["Email", "Role", "Status", "Expires", "Actions"]}
-          isEmpty={invitations.length === 0}
-          emptyMessage="No invitations have been created."
-        >
-          {invitations.map((invitation) => (
-            <tr key={invitation.id}>
-              <td>{invitation.email}</td>
-              <td>{invitation.role}</td>
-              <td>{invitation.status}</td>
-              <td>{invitation.expiresAt ? new Date(invitation.expiresAt).toLocaleString() : "—"}</td>
-              <td>
-                {invitation.status === "active" || invitation.status === "expired" ? (
-                  <div className="row wrap">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={mutation.pending}
-                      onClick={() => resendInvitation(invitation)}
-                    >
-                      Resend
-                    </Button>
-                    {invitation.status === "active" && (
+        <AdminState loading={loading} error={error} onRetry={reload}>
+          <AdminTable
+            head={["Email", "Role", "Status", "Expires", "Actions"]}
+            isEmpty={invitations.length === 0}
+            emptyMessage="No invitations have been created."
+          >
+            {invitations.map((invitation) => (
+              <tr key={invitation.id}>
+                <td>{invitation.email}</td>
+                <td>{invitation.role}</td>
+                <td>{invitation.status}</td>
+                <td>{invitation.expiresAt ? new Date(invitation.expiresAt).toLocaleString() : "—"}</td>
+                <td>
+                  {invitation.status === "active" || invitation.status === "expired" ? (
+                    <div className="row wrap">
                       <Button
                         size="sm"
-                        variant="danger"
+                        variant="ghost"
                         disabled={mutation.pending}
-                        onClick={() => revokeInvitation(invitation)}
+                        onClick={() => resendInvitation(invitation)}
                       >
-                        Revoke
+                        Resend
                       </Button>
-                    )}
-                  </div>
-                ) : (
-                  <span className="subtle">—</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </AdminTable>
+                      {invitation.status === "active" && (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={mutation.pending}
+                          onClick={() => revokeInvitation(invitation)}
+                        >
+                          Revoke
+                        </Button>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="subtle">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </AdminTable>
+        </AdminState>
       </Panel>
     </>
   );
@@ -275,7 +305,7 @@ function AdminInvitationsPanel() {
 
 function AdminAccountsPanel({ currentAdmin }) {
   const loader = useCallback(() => adminApi.accounts(), []);
-  const { data, loading, error, reload } = useAdminData(loader);
+  const { data, loading, refreshing, error, reload } = useAdminData(loader);
   const mutation = useAdminMutation();
   const accounts = data?.data || [];
   const [permissionAccount, setPermissionAccount] = useState(null);
@@ -316,6 +346,11 @@ function AdminAccountsPanel({ currentAdmin }) {
     <AdminState loading={loading} error={error} onRetry={reload}>
       <Panel
         title="Admin accounts"
+        actions={
+          <Button size="sm" variant="ghost" onClick={() => reload()} disabled={refreshing}>
+            {refreshing ? "Refreshing..." : "Refresh accounts"}
+          </Button>
+        }
         description="Approve pending invitees, manage roles and permissions, suspend or revoke access. Server-side checks protect every change."
       >
         {mutation.error && <Notice tone="danger">{mutation.error}</Notice>}
@@ -423,21 +458,30 @@ function AdminAccountsPanel({ currentAdmin }) {
             </>
           }
         >
-          <div className="row wrap" style={{ gap: 10 }}>
-            {TEAM_MEMBER_ASSIGNABLE_PERMISSIONS.map((permission) => (
-              <label key={permission} className="row" style={{ gap: 6 }}>
-                <input
-                  type="checkbox"
-                  checked={selectedPermissions.includes(permission)}
-                  onChange={() => toggleSelectedPermission(permission)}
-                />
-                <span>{permissionLabel(permission)}</span>
-              </label>
-            ))}
-          </div>
+          <PermissionGrid selected={selectedPermissions} onToggle={toggleSelectedPermission} />
         </Modal>
       </Panel>
     </AdminState>
+  );
+}
+
+export function TeamAccess({ currentAdmin = getAdminUser(), embedded = false }) {
+  if (!hasPermission(currentAdmin, ADMIN_PERMISSION.accountsManage)) return null;
+
+  return (
+    <>
+      {!embedded && (
+        <PageHeader
+          eyebrow="SYSTEM"
+          title="Team Access"
+          description="Manage invitations, account approvals and permissions for the admin panel."
+        />
+      )}
+      <div className="team-access-panels">
+        <AdminInvitationsPanel />
+        <AdminAccountsPanel currentAdmin={currentAdmin} />
+      </div>
+    </>
   );
 }
 
@@ -835,10 +879,7 @@ export default function SettingsPage() {
           )}
 
           {section === "accounts" && canManageAccounts && (
-            <>
-              <AdminInvitationsPanel />
-              <AdminAccountsPanel currentAdmin={admin} />
-            </>
+            <TeamAccess currentAdmin={admin} embedded />
           )}
 
           {section === "danger" && (
