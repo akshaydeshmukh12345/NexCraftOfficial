@@ -18,7 +18,7 @@ import {
   Play,
 } from "lucide-react";
 import { refreshContent, useGetPortfolioQuery } from "../services/baseApi";
-import CardSlider from "./services/CardSlider";
+import CardSlider, { ResponsiveCards } from "./services/CardSlider";
 import "./Portfolio.css";
 
 type PortfolioStats = {
@@ -256,7 +256,7 @@ export default function Portfolio() {
                     ? "portfolio-filter active"
                     : "portfolio-filter"
                 }
-                onClick={() => setParams(category === "All Projects" ? {} : { category: category.toLowerCase().replaceAll(" ", "-") })}
+                onClick={() => setParams(category === "All Projects" ? {} : { category: category.toLowerCase().replaceAll(" ", "-") }, { state: { keepScroll: true } })}
               >
                 {category}
               </button>
@@ -317,7 +317,7 @@ export default function Portfolio() {
             </p>
           </div>
 
-          <div className="portfolio-process-grid">
+          <ResponsiveCards grid="portfolio-process-grid" label="project process">
             {processSteps.map((step) => {
               const Icon = step.icon;
 
@@ -333,7 +333,7 @@ export default function Portfolio() {
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* IMPACT */}
@@ -355,7 +355,7 @@ export default function Portfolio() {
             </p>
           </div>
 
-          <div className="portfolio-impact-grid">
+          <ResponsiveCards grid="portfolio-impact-grid" label="project impact">
             <article className="portfolio-impact-card">
               <div className="portfolio-impact-icon">
                 <Trophy size={25} />
@@ -379,7 +379,7 @@ export default function Portfolio() {
               <strong>{stats.industriesServed ?? "—"}</strong>
               <span>Industries Served</span>
             </article>
-          </div>
+          </ResponsiveCards>
         </section>
       </div>
     </main>

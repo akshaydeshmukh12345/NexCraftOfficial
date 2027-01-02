@@ -15,7 +15,7 @@ import {
   Palette,
 } from "lucide-react";
 import OfferingCards from "./OfferingCards";
-import CardSlider from "./CardSlider";
+import CardSlider, { ResponsiveCards } from "./CardSlider";
 import "./WebDevelopment.css";
 
 const process = [
@@ -112,7 +112,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
             <p>{service.description}</p>
 
             <div className="nxc-web__actions">
-              <Link to="/contact" className="nxc-web__button">
+              <Link to={"/contact?service=" + encodeURIComponent(service.slug) + "#project-enquiry"} className="nxc-web__button">
                 Discuss Your Project
                 <HoverArrow size={18} />
               </Link>
@@ -165,7 +165,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
             <h2>Explore the skills behind our work.</h2>
           </div>
 
-          <div className="nxc-web__grid">
+          <ResponsiveCards grid="nxc-web__grid" label="skills and expertise">
             {expertise.map((item) => (
               <ServiceCardLink title={item.title} className="nxc-web__card" key={item.title}>
                 <div className="nxc-web__card-top">
@@ -183,7 +183,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
                 </div>
               </ServiceCardLink>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* PROCESS */}
@@ -193,7 +193,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
             <h2>A thoughtful process from idea to launch.</h2>
           </div>
 
-          <div className="nxc-web__process-grid">
+          <ResponsiveCards grid="nxc-web__process-grid" label="how we work">
             {process.map((step) => {
               const StepIcon = step.icon;
 
@@ -214,7 +214,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* TOOLS AND PLATFORMS */}
@@ -283,7 +283,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
             <h2>Things you may want to know.</h2>
           </div>
 
-          <div className="nxc-web__process-grid">
+          <ResponsiveCards grid="nxc-web__process-grid" label="service FAQs">
             {!faqs.length && <p>{isLoading ? "Loading FAQs..." : isError ? "FAQs temporarily unavailable." : "No FAQs available."}</p>}
             {faqs.map((faq) => (
               <article className="nxc-web__process-card" key={faq._id}>
@@ -301,7 +301,7 @@ export default function WebDevelopment({ service }: { service: Service }) {
                 </div>
               </article>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* BACK LINK */}

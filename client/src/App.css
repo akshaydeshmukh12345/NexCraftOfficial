@@ -6,6 +6,36 @@
   background: var(--color-bg);
 }
 
+/* Shared brand mark. Keep the wordmark and link transitions independent. */
+.navbar__logo, .footer__logo {
+  white-space: nowrap;
+}
+
+.nexcraft-emblem {
+  display: inline-block;
+  width: 1.48em;
+  height: 1.48em;
+  margin-right: 0.25em;
+  vertical-align: -0.36em;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nexcraft-emblem {
+    animation: nexcraft-arrive 650ms cubic-bezier(.2,.75,.25,1);
+    transition: transform 650ms cubic-bezier(.2,.75,.25,1);
+  }
+
+  :is(.navbar__logo, .footer__logo):is(:hover, :focus-visible) .nexcraft-emblem {
+    transform: rotate(120deg) scale(1.06);
+  }
+}
+
+@keyframes nexcraft-arrive {
+  from { transform: rotate(-60deg) scale(.8); opacity: 0; }
+  to { transform: rotate(0) scale(1); opacity: 1; }
+}
+
 /* HERO CARD */
 
 .home-hero-card {
@@ -53,6 +83,41 @@
   }
 }
 
+/* Compact calls to action on phones and tablets. */
+@media (max-width: 900px) {
+  .home-page :is(.hero__actions, .services-hero-actions, .portfolio-hero-actions,
+      .insights-hero-actions, .contact-hero-actions, .nxc-web__actions, .nxc-video__actions,
+      .nxc-graphic__actions, .nxc-smm__actions) {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .home-page :is(.hero__button, .about-primary-button, .services-primary-button,
+      .services-secondary-button, .services-work-button, .portfolio-primary-btn,
+      .portfolio-secondary-btn, .insights-primary-btn, .insights-secondary-btn,
+      .contact-primary-button, .contact-secondary-button, .contact-submit-button,
+      .contact-final-cta-button, .footer__cta-button, .faq__contact-button,
+      .nxc-web__button, .nxc-video__button, .nxc-graphic__button, .nxc-smm__button,
+      .topic-cta) {
+    width: fit-content;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 38px;
+    padding: 8px clamp(10px, 3vw, 15px);
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: center;
+  }
+}
+
+/* Keep the last row of chips aligned even when one label wraps. */
+:is(.nxc-web__tags, .nxc-smm__tags, .nxc-video__tags, .nxc-graphic__tags, .portfolio-project-technologies) {
+  flex-shrink: 0;
+  align-items: flex-end;
+}
+
 /* The four service templates share the same artwork and card structure. */
 :is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) [class$="__breadcrumb"] {
   flex-wrap: wrap;
@@ -77,31 +142,6 @@
 
   :is(.nxc-web, .nxc-smm, .nxc-video, .nxc-graphic) :is([class*="__card "], [class$="__card"], [class$="__process-card"]) {
     aspect-ratio: auto;
-  }
-}
-
-/* Short card collections use the existing grid as a touch scroll track. */
-@media (max-width: 600px) {
-  .home-page :is(.services__grid, .our-work__grid, .our-principles__grid,
-    .services-grid, .services-project-grid, .about-approach-grid,
-    .nxc-web__grid, .nxc-graphic__grid, .nxc-smm__grid, .nxc-video__grid):has(> :nth-child(2)) {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: min(88%, 340px);
-    justify-content: start;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-behavior: smooth;
-    scrollbar-width: thin;
-    padding-block: 8px 14px;
-    margin-bottom: -14px;
-  }
-
-  :is(.service-card, .work-card, .principle-card, .services-card,
-    .services-project-card, .about-approach-grid > *, .nxc-web__grid > *,
-    .nxc-graphic__grid > *, .nxc-smm__grid > *, .nxc-video__grid > *) {
-    scroll-snap-align: start;
   }
 }
 

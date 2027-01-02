@@ -98,7 +98,7 @@
 }
 
 /* Keep the original four-item desktop grid while smaller screens slide. */
-@media (min-width: 801px) {
+@media (min-width: 1025px) {
   :is(.portfolio-project-slider, .insights-articles-slider) .nxc-card-slider__track:has(> :nth-child(4):last-child) {
     flex-wrap: wrap;
     overflow: visible;
@@ -234,5 +234,32 @@
     flex-basis: 100%;
     width: 100%;
     max-width: 260px;
+  }
+}
+
+/* Responsive grids keep their section spacing and use the shared slider controls. */
+.nxc-card-slider.nxc-card-slider--responsive {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+
+.nxc-card-slider--responsive.our-approach__process::before { display: none; }
+
+.nxc-card-slider--responsive .nxc-card-slider__track {
+  gap: 12px;
+}
+
+.nxc-card-slider--responsive .nxc-card-slider__track > * {
+  flex: 0 0 calc((100% - 12px) / 2);
+  width: calc((100% - 12px) / 2);
+  max-width: none;
+}
+
+@media (max-width: 640px) {
+  .nxc-card-slider--responsive .nxc-card-slider__track > * {
+    flex-basis: 100%;
+    width: 100%;
   }
 }

@@ -1,4 +1,5 @@
-import { CategoryVisual } from "../../components/ServiceVisual";
+import { ResponsiveCards } from "../services/CardSlider";
+import "../../components/ServiceVisual.css";
 import { ProjectMedia } from "../../components/CardMedia";
 import HoverArrow from "../../components/HoverArrow";
 import { Link } from "react-router-dom";
@@ -194,7 +195,7 @@ function ServicesPage() {
             </p>
           </div>
 
-          <div className="services-grid">
+          <ResponsiveCards grid="services-grid" label="service categories">
             {!services.length && <p>{isLoading ? "Loading services..." : isError ? "Services temporarily unavailable." : "No services available."}</p>}
             {services.map((service) => {
               const Icon = icons[service.category];
@@ -208,7 +209,13 @@ function ServicesPage() {
                   id={service.slug}
                 >
                   <div className="services-card-top">
-                    <CategoryVisual category={service.category} />
+                    <img
+                      className="service-category-art"
+                      src={`/images/core-${service.category}.png`}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
                     <div className="services-card-icon">
                       <Icon size={25} strokeWidth={1.8} />
                     </div>
@@ -245,7 +252,7 @@ function ServicesPage() {
                 </a>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         <section className="services-work-section">
@@ -271,7 +278,7 @@ function ServicesPage() {
             </Link>
           </div>
 
-          <div className="services-project-grid">
+          <ResponsiveCards grid="services-project-grid" label="projects">
             {!projects.length && <p>{work.isLoading ? "Loading projects..." : work.isError ? "Projects temporarily unavailable." : "No projects published yet."}</p>}
             {projects.map((project) => {
               return (
@@ -297,7 +304,7 @@ function ServicesPage() {
                 </a>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         <section className="services-process-section">
@@ -317,7 +324,7 @@ function ServicesPage() {
             </p>
           </div>
 
-          <div className="services-process-grid">
+          <ResponsiveCards grid="services-process-grid" label="how we work">
             {processSteps.map((step) => {
               const Icon = step.icon;
 
@@ -334,7 +341,7 @@ function ServicesPage() {
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         <section className="services-outcomes-section">
@@ -356,7 +363,7 @@ function ServicesPage() {
             </p>
           </div>
 
-          <div className="services-outcomes-grid">
+          <ResponsiveCards grid="services-outcomes-grid" label="outcomes">
             {outcomes.map((outcome) => {
               const Icon = outcome.icon;
 
@@ -371,7 +378,7 @@ function ServicesPage() {
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
       </div>
     </main>

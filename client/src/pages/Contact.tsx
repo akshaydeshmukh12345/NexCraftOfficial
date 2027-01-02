@@ -1,5 +1,8 @@
+import { ResponsiveCards } from "./services/CardSlider";
 import HoverArrow from "../components/HoverArrow";
-import { useState, type FormEvent } from "react";
+import { supportEmail, businessPhone } from "../contactDetails";
+import { useLocation } from "react-router-dom";
+import { useRef, useState, type FormEvent } from "react";
 import { refreshContent, useGetServicesQuery, useSubmitContactMutation } from "../services/baseApi";
 import {
   CheckCircle2,
@@ -12,7 +15,6 @@ import {
   BriefcaseBusiness,
   Globe2,
   Send,
-  Clock3,
 } from "lucide-react";
 
 import "./Contact.css";
@@ -22,14 +24,16 @@ const contactOptions = [
     icon: Mail,
     title: "Email Us",
     description: "Have a project in mind? Write to our team.",
-    value: "Email enquiries",
+    value: supportEmail,
+    href: "mailto:" + supportEmail + "?subject=" + encodeURIComponent("Project Enquiry – NexCraft"),
     detail: "Project discussions and general enquiries",
   },
   {
     icon: Phone,
     title: "Talk to Our Team",
     description: "Let's discuss your ideas and requirements.",
-    value: "Direct conversation",
+    value: businessPhone,
+    href: "tel:" + businessPhone,
     detail: "Discuss your project requirements",
   },
   {
@@ -37,9 +41,17 @@ const contactOptions = [
     title: "Project Enquiries",
     description: "Tell us what you're planning to build.",
     value: "Start a conversation",
+    href: "#project-enquiry",
     detail: "Share your goals and expectations",
   },
 ];
+
+const options = {
+  projectType: ["New Website", "Website Redesign", "Web Application", "Mobile Application", "Digital Marketing", "Branding & Design", "Other"],
+  budget: ["Under ₹25,000", "₹25,000–₹50,000", "₹50,000–₹1,00,000", "₹1,00,000–₹3,00,000", "Above ₹3,00,000", "Not Decided"],
+  timeline: ["ASAP", "Within 2–4 Weeks", "Within 1–2 Months", "Within 3 Months", "Flexible"],
+  preferredContactMethod: ["Email", "Phone", "WhatsApp"],
+};
 
 const workSteps = [
   {
@@ -62,30 +74,62 @@ const workSteps = [
 
 export default function Contact() {
   const { data: services = [], isError, isLoading } = useGetServicesQuery(undefined, refreshContent);
+  const { search } = useLocation();
+  const requested = new URLSearchParams(search).get("service");
+  const [selection, setSelection] = useState<string | null>(null);
+  const selectedService = selection ?? services.find(item => item.slug === requested)?._id ?? "";
+
   const [submit, { isLoading: sending }] = useSubmitContactMutation();
   const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [method, setMethod] = useState("");
+  const pending = useRef(false);
+  const needsPhone = method === "Phone" || method === "WhatsApp";
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending) return;
+    if (pending.current) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const field = (name: string) => String(fields.get(name) || "").trim();
+    const phone = field("phone").replace(/[ ()-]/g, "");
     const service = field("service") === "other" ? "" : field("service");
-    const privacyConsent = !!service && window.confirm(
+    const projectType = field("projectType");
+    const budget = field("budget");
+    const timeline = field("timeline");
+    const reference = field("reference");
+    const wantsProject = !!(service || projectType || budget || timeline || method || reference);
+
+    if ((needsPhone || phone) && !/^\+?\d{10,15}$/.test(phone)) {
+      setFailed(true);
+      setNotice("Enter 10 to 15 digits for your phone number, with an optional leading +.");
+      form.querySelector<HTMLInputElement>("[name=phone]")?.focus();
+      return;
+    }
+    const privacyConsent = wantsProject && window.confirm(
       "Do you consent to NexCraft storing your project details and contacting you about this enquiry? See /privacy for the privacy policy."
     );
-    if (service && !privacyConsent) return;
+    if (wantsProject && !privacyConsent) return;
+
+    pending.current = true;
     setNotice("");
+    setFailed(false);
     try {
       const result = await submit({
-        name: field("name"), email: field("email"), phone: field("phone").replace(/[ ()-]/g, ""),
-        company: field("company"), service, message: field("message"), privacyConsent,
+        name: field("name"), email: field("email"), phone, company: field("company"),
+        service, message: field("message"), privacyConsent,
+        projectType, budget, timeline, preferredContactMethod: method,
+        referenceUrls: reference ? [reference] : [],
       }).unwrap();
       form.reset();
+      setSelection("");
+      setMethod("");
       setNotice(result.message);
     } catch (error) {
+      setFailed(true);
       setNotice((error as { data?: { message?: string } }).data?.message || "Unable to submit. Please try again.");
+    } finally {
+      pending.current = false;
     }
   }
   return (
@@ -166,7 +210,7 @@ export default function Contact() {
                   <MessageCircle size={30} />
                 </div>
 
-                <h3>Your Next Big Idea Starts Here.</h3>
+                <h2>Your Next Big Idea Starts Here.</h2>
 
                 <p>
                   Let's turn your vision into a meaningful digital experience.
@@ -205,12 +249,12 @@ export default function Contact() {
         </section>
 
         {/* CONTACT OPTIONS */}
-        <section className="contact-options-grid">
+        <ResponsiveCards grid="contact-options-grid" label="contact options" as="section">
           {contactOptions.map((option) => {
             const Icon = option.icon;
 
             return (
-              <article className="contact-option-card" key={option.title}>
+              <a className="contact-option-card" key={option.title} href={option.href}>
                 <div className="contact-option-top">
                   <div className="contact-option-icon">
                     <Icon size={25} />
@@ -228,10 +272,10 @@ export default function Contact() {
                   <strong>{option.value}</strong>
                   <span>{option.detail}</span>
                 </div>
-              </article>
+              </a>
             );
           })}
-        </section>
+        </ResponsiveCards>
 
         {/* CONTACT FORM */}
         <section className="contact-form-section" id="contact-form">
@@ -283,7 +327,7 @@ export default function Contact() {
           <div className="contact-form-card">
             <div className="contact-form-card-heading">
               <div>
-                <h3>Project Enquiry</h3>
+                <h3 id="project-enquiry" tabIndex={-1}>Project Enquiry</h3>
                 <p>Fill in the details below to get started.</p>
               </div>
 
@@ -295,13 +339,15 @@ export default function Contact() {
             <form
               className="contact-form"
               onSubmit={send}
+              onChange={() => { if (notice) setNotice(""); }}
+              aria-busy={sending}
             >
               <div className="contact-form-row">
                 <label>
                   Full Name
                   <input
                     type="text"
-                    name="name" required
+                    name="name" autoComplete="name" maxLength={100} required
                     placeholder="Enter your full name"
                   />
                 </label>
@@ -310,7 +356,7 @@ export default function Contact() {
                   Email Address
                   <input
                     type="email"
-                    name="email" required
+                    name="email" autoComplete="email" maxLength={200} required
                     placeholder="Enter your email"
                   />
                 </label>
@@ -318,28 +364,28 @@ export default function Contact() {
 
               <div className="contact-form-row">
                 <label>
-                  Phone Number
+                  Phone Number {needsPhone ? "(required)" : "(optional)"}
                   <input
                     type="tel"
-                    name="phone"
+                    name="phone" autoComplete="tel" required={needsPhone} maxLength={25}
                     placeholder="Enter your phone number"
                   />
                 </label>
 
                 <label>
-                  Company / Business
+                  Company / Business (optional)
                   <input
                     type="text"
-                    name="company"
+                    name="company" autoComplete="organization" maxLength={150}
                     placeholder="Your company name"
                   />
                 </label>
               </div>
 
               <label>
-                What service are you interested in?
-                <select name="service" defaultValue="">
-                  <option value="" disabled>{isLoading ? "Loading services..." : isError ? "Services unavailable" : "Select a service"}</option>
+                Service Interested In (optional)
+                <select name="service" value={selectedService} onChange={event => setSelection(event.target.value)}>
+                  <option value="">{isLoading ? "Loading services..." : isError ? "Services unavailable" : "Select a service"}</option>
                   {services.map((item) => (
                     <option value={item._id} key={item._id}>{item.title}</option>
                   ))}
@@ -356,9 +402,50 @@ export default function Contact() {
                 />
               </label>
 
+              <details className="contact-project-details">
+                <summary>Project and contact preferences (optional)</summary>
+                <div className="contact-form-row">
+                  <label>
+                    Project Type
+                    <select name="projectType" defaultValue="">
+                      <option value="">Choose project type</option>
+                      {options.projectType.map(item => <option key={item}>{item}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    Preferred Contact Method
+                    <select name="preferredContactMethod" value={method} onChange={event => setMethod(event.target.value)}>
+                      <option value="">No preference</option>
+                      {options.preferredContactMethod.map(item => <option key={item}>{item}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className="contact-form-row">
+                  <label>
+                    Estimated Budget
+                    <select name="budget" defaultValue="">
+                      <option value="">Choose a budget</option>
+                      {options.budget.map(item => <option key={item}>{item}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    Expected Timeline
+                    <select name="timeline" defaultValue="">
+                      <option value="">Choose a timeline</option>
+                      {options.timeline.map(item => <option key={item}>{item}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Reference Website / Project Link
+                  <input type="url" name="reference" placeholder="https://example.com" maxLength={1000}
+                    pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="Use a full http:// or https:// website address." />
+                </label>
+              </details>
+
               <div className="contact-form-bottom">
-                <span role="status">
-                  <ShieldCheck size={16} />
+                <span role={failed ? "alert" : "status"}>
+                  {!failed && <ShieldCheck size={16} />}
                   {notice || "Your project details are treated with care."}
                 </span>
 
@@ -390,7 +477,7 @@ export default function Contact() {
             </p>
           </div>
 
-          <div className="contact-process-grid">
+          <ResponsiveCards grid="contact-process-grid" label="contact process">
             {workSteps.map((step) => (
               <article className="contact-process-card" key={step.number}>
 
@@ -400,36 +487,7 @@ export default function Contact() {
                 <p>{step.description}</p>
               </article>
             ))}
-          </div>
-        </section>
-
-        {/* FINAL CTA */}
-        <section className="contact-final-cta">
-          <div className="contact-final-cta-content">
-            <span className="contact-eyebrow">
-              <span className="contact-eyebrow-line" />
-              HAVE AN IDEA?
-            </span>
-
-            <h2>
-              Your Next Project
-              <span> Could Start Today.</span>
-            </h2>
-
-            <p>
-              Let's bring the right people, ideas and technology together to
-              create something meaningful.
-            </p>
-          </div>
-
-          <a href="#contact-form" className="contact-final-cta-button">
-            Let's Talk
-            <HoverArrow size={19} />
-          </a>
-
-          <div className="contact-cta-decoration">
-            <Clock3 size={90} />
-          </div>
+          </ResponsiveCards>
         </section>
       </div>
     </main>

@@ -1,7 +1,10 @@
 import HoverArrow from "./HoverArrow";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { CodeXml, Megaphone, CirclePlay, Palette } from "lucide-react";
+import { CodeXml, Megaphone, CirclePlay, Palette, BookOpen, Compass, Sparkles } from "lucide-react";
+import CardMedia, { ProjectMedia } from "./CardMedia";
+import { principles } from "../pages/principles";
+import { refreshContent, useGetInsightsQuery, useGetPortfolioQuery } from "../services/baseApi";
 import "./Navbar.css";
 
 const navigationLinks = [
@@ -83,131 +86,115 @@ const serviceLinks = [
   },
 ] as const;
 
-const pageMenus = {
-  about: {
-    eyebrow: "GET TO KNOW US",
-    heading: "A little more about NexCraft",
-    description:
-      "Discover the people, approach and ideas behind the work we create.",
-    items: [
-      {
-        label: "Our Story",
-        description: "Who we are and what drives us.",
-        href: "/about#our-story",
-      },
-      {
-        label: "Our Approach",
-        description: "How we turn ideas into solutions.",
-        href: "/about#our-approach",
-      },
-      {
-        label: "Why NexCraft",
-        description: "What makes our work different.",
-        href: "/about#why-nexcraft",
-      },
-    ],
-    footer: "Built around ideas. Driven by creativity.",
-  },
-  portfolio: {
-    eyebrow: "OUR WORK",
-    heading: "Ideas brought to life",
-    description: "Explore the creative and digital work behind our projects.",
-    items: [
-      {
-        label: "Web Development",
-        description: "Websites and digital experiences.",
-        href: "/portfolio?category=web-development",
-      },
-      {
-        label: "Digital Marketing",
-        description: "Marketing and brand campaigns.",
-        href: "/portfolio?category=digital-marketing",
-      },
-      {
-        label: "Video Editing",
-        description: "Visual stories and video projects.",
-        href: "/portfolio?category=video-editing",
-      },
-      {
-        label: "Graphic Design",
-        description: "Creative and brand design work.",
-        href: "/portfolio?category=graphic-design",
-      },
-    ],
-    footer: "Every project has a story.",
-  },
-  insights: {
-    eyebrow: "IDEAS & PERSPECTIVES",
-    heading: "Explore what we're thinking",
-    description:
-      "Discover perspectives, ideas and useful insights from our creative world.",
-    items: [
-      {
-        label: "Latest Insights",
-        description: "Read our latest articles and updates.",
-        href: "/insights",
-      },
-      {
-        label: "Web & Technology",
-        description: "Ideas around digital experiences.",
-        href: "/insights?category=technology",
-      },
-      {
-        label: "Marketing & Growth",
-        description: "Perspectives on digital growth.",
-        href: "/insights?category=marketing",
-      },
-      {
-        label: "Design & Creativity",
-        description: "Creative thinking and design ideas.",
-        href: "/insights?category=design",
-      },
-    ],
-    footer: "Think. Create. Grow.",
-  },
-} as const;
+const aboutLinks = [
+  { label: "Our Story", icon: BookOpen, href: "/about#our-story",
+    description: "Meet the creative and technical minds behind NexCraft." },
+  { label: "Our Approach", icon: Compass, href: "/about#our-approach",
+    description: "See how we connect strategy, design and development." },
+  { label: "Why NexCraft", icon: Sparkles, href: "/about#why-nexcraft",
+    description: "Explore the values that guide our decisions and partnerships." },
+];
 
-type PageMenu = (typeof pageMenus)[keyof typeof pageMenus];
-type DropdownId = keyof typeof pageMenus;
+type DropdownId = "about" | "portfolio" | "insights";
 
-interface PageDropdownProps {
-  menu: PageMenu;
-  closeMenu: () => void;
-}
+function StudioDropdown({ portfolio = false, closeMenu }: { portfolio?: boolean; closeMenu: () => void }) {
+  const { data, isError } = useGetPortfolioQuery(undefined, {
+    skip: !portfolio, refetchOnMountOrArgChange: 60,
+  });
+  const projects = data?.filter(project => project.isPublished && project.slug).slice(0, 3);
 
-function PageDropdown({ menu, closeMenu }: PageDropdownProps) {
   return (
-    <div className="navbar-page-dropdown">
-      <div className="navbar-page-dropdown__inner">
-        <div className="navbar-page-dropdown__header">
-          <span>{menu.eyebrow}</span>
-          <h3>{menu.heading}</h3>
-          <p>{menu.description}</p>
+    <div className="navbar-mega navbar-studio">
+      <div className="navbar-mega__inner">
+        <div className="navbar-mega__top">
+          <div className="navbar-mega__heading">
+            <span>{portfolio ? "OUR WORK" : "ABOUT NEXCRAFT"}</span>
+            <h3>{portfolio ? "Featured projects" : "Inside the studio"}</h3>
+          </div>
+          <Link className="navbar-mega__all" to={portfolio ? "/portfolio" : "/about"} onClick={closeMenu}>
+            {portfolio ? "View all projects" : "Explore NexCraft"} <HoverArrow />
+          </Link>
         </div>
-
-        <div className="navbar-page-dropdown__links">
-          {menu.items.map((item, index) => (
-            <Link
-              key={item.label}
-              to={item.href}
-              className="navbar-page-dropdown__link"
-              onClick={closeMenu}
-            >
-              <span className="navbar-page-dropdown__number">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-
-              <span className="navbar-page-dropdown__info">
-                <strong>{item.label}</strong>
-                <small>{item.description}</small>
-              </span>
-
-              <span className="navbar-page-dropdown__arrow"><HoverArrow /></span>
+        <div className="navbar-studio__grid">
+          {portfolio ? projects?.length ? projects.map(project => (
+            <Link key={project._id} className="navbar-studio__card"
+              to={"/portfolio/" + encodeURIComponent(project.slug)} onClick={closeMenu}>
+              <div className="navbar-studio__media" aria-hidden="true"><ProjectMedia project={project} /></div>
+              <div className="navbar-studio__details">
+                <small>{project.category}</small>
+                <strong>{project.title} <HoverArrow /></strong>
+                <p>{project.tagline || project.description}</p>
+              </div>
+            </Link>
+          )) : (
+            <p role="status">{isError ? "Project previews are temporarily unavailable." :
+              data ? "No projects published yet." : "Loading projects..."}</p>
+          ) : aboutLinks.map(item => (
+            <Link key={item.href} className="navbar-studio__card navbar-studio__details" to={item.href} onClick={closeMenu}>
+              <span className="navbar-mega__icon"><item.icon size={22} aria-hidden="true" /></span>
+              <strong>{item.label} <HoverArrow /></strong>
+              <p>{item.description}</p>
             </Link>
           ))}
         </div>
+        <div className="navbar-mega__footer">
+          {portfolio ? <>
+            <span>Curious about working together?</span>
+            <Link to="/testimonials" onClick={closeMenu}>Read client reviews <HoverArrow /></Link>
+          </> : <>
+            <span>Our Principles</span>
+            {principles.map(item => (
+              <Link key={item.path} to={item.path} onClick={closeMenu}>{item.title} <HoverArrow /></Link>
+            ))}
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-        <div className="navbar-page-dropdown__footer">{menu.footer}</div>
+function InsightsDropdown({ closeMenu }: { closeMenu: () => void }) {
+  const { currentData, isError } = useGetInsightsQuery({ latest: true }, refreshContent);
+
+  return (
+    <div className="navbar-mega navbar-studio">
+      <div className="navbar-mega__inner">
+        <div className="navbar-mega__top">
+          <div className="navbar-mega__heading">
+            <span>IDEAS &amp; PERSPECTIVES</span>
+            <h3>Latest insights</h3>
+          </div>
+          <Link className="navbar-mega__all" to="/insights" onClick={closeMenu}>
+            View all insights <HoverArrow />
+          </Link>
+        </div>
+        <div className="navbar-studio__grid">
+          {currentData?.insights.length ? currentData.insights.map(article => (
+            <Link key={article._id} className="navbar-studio__card"
+              to={"/insights/" + encodeURIComponent(article.slug)} onClick={closeMenu}>
+              <div className="navbar-studio__media" aria-hidden="true">
+                <CardMedia src={article.image} fallback={article.thumbnail} title={article.title} />
+              </div>
+              <div className="navbar-studio__details">
+                <small>{article.category}{article.readTime > 0 && <> &middot; {article.readTime} min read</>}</small>
+                <strong>{article.title} <HoverArrow /></strong>
+              </div>
+            </Link>
+          )) : (
+            <p role="status">{isError ? "Article previews are temporarily unavailable." :
+              currentData ? "No articles published yet." : "Loading articles..."}</p>
+          )}
+        </div>
+        {!!currentData?.categories.length && (
+          <div className="navbar-mega__footer">
+            <span>Browse topics</span>
+            {currentData.categories.map(category => (
+              <Link key={category} to={"/insights?category=" + encodeURIComponent(category)} onClick={closeMenu}>
+                {category}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -234,11 +221,13 @@ export default function Navbar() {
     };
   }, []);
 
-  useEffect(() => {
+  const [menuPath, setMenuPath] = useState(location.pathname);
+  if (menuPath !== location.pathname) {
+    setMenuPath(location.pathname);
     setMenuOpen(false);
     setServicesOpen(false);
     setActiveDropdown("");
-  }, [location.pathname]);
+  }
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -263,6 +252,7 @@ export default function Navbar() {
           aria-label="NexCraft Home"
           onClick={closeMenu}
         >
+          <img className="nexcraft-emblem" src="/nexcraft.png" alt="" width="40" height="40" />
           Nex<span>Craft</span>.
         </Link>
 
@@ -290,7 +280,7 @@ export default function Navbar() {
               <Link
                 to="/about"
                 className={`navbar__link ${
-                  location.pathname === "/about" ? "navbar__link--active" : ""
+                  location.pathname === "/about" || location.pathname.startsWith("/about/") ? "navbar__link--active" : ""
                 }`}
                 onClick={closeMenu}
               >
@@ -308,7 +298,7 @@ export default function Navbar() {
               </button>
             </div>
 
-            <PageDropdown menu={pageMenus.about} closeMenu={closeMenu} />
+            <StudioDropdown closeMenu={closeMenu} />
           </div>
 
           <div
@@ -408,7 +398,6 @@ export default function Navbar() {
 
           {(["portfolio", "insights"] as const).map((id) => {
             const link = navigationLinks.find((item) => item.id === id);
-            const menu = pageMenus[id];
 
             if (!link) return null;
 
@@ -423,7 +412,7 @@ export default function Navbar() {
                   <Link
                     to={link.href}
                     className={`navbar__link ${
-                      location.pathname === link.href
+                      location.pathname === link.href || location.pathname.startsWith(link.href + "/")
                         ? "navbar__link--active"
                         : ""
                     }`}
@@ -443,7 +432,8 @@ export default function Navbar() {
                   </button>
                 </div>
 
-                <PageDropdown menu={menu} closeMenu={closeMenu} />
+                {id === "portfolio" ? <StudioDropdown portfolio closeMenu={closeMenu} />
+                  : <InsightsDropdown closeMenu={closeMenu} />}
               </div>
             );
           })}

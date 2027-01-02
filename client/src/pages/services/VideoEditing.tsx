@@ -13,7 +13,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import OfferingCards from "./OfferingCards";
-import CardSlider from "./CardSlider";
+import CardSlider, { ResponsiveCards } from "./CardSlider";
 import "./VideoEditing.css";
 
 const process = [
@@ -106,7 +106,7 @@ export default function VideoEditing({ service }: { service: Service }) {
             <p>{service.description}</p>
 
             <div className="nxc-video__actions">
-              <Link to="/contact" className="nxc-video__button">
+              <Link to={"/contact?service=" + encodeURIComponent(service.slug) + "#project-enquiry"} className="nxc-video__button">
                 Discuss Your Project
                 <HoverArrow size={18} />
               </Link>
@@ -159,7 +159,7 @@ export default function VideoEditing({ service }: { service: Service }) {
             <h2>Every detail contributes to the story.</h2>
           </div>
 
-          <div className="nxc-video__grid">
+          <ResponsiveCards grid="nxc-video__grid" label="skills and expertise">
             {expertise.map((item) => (
               <ServiceCardLink title={item.title} className="nxc-video__card" key={item.title}>
                 <div className="nxc-video__card-top">
@@ -177,7 +177,7 @@ export default function VideoEditing({ service }: { service: Service }) {
                 </div>
               </ServiceCardLink>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* PROCESS */}
@@ -187,7 +187,7 @@ export default function VideoEditing({ service }: { service: Service }) {
             <h2>From raw footage to a finished story.</h2>
           </div>
 
-          <div className="nxc-video__process-grid">
+          <ResponsiveCards grid="nxc-video__process-grid" label="how we work">
             {process.map((step) => {
               const StepIcon = step.icon;
 
@@ -208,7 +208,7 @@ export default function VideoEditing({ service }: { service: Service }) {
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* TOOLS AND PLATFORMS */}
@@ -279,7 +279,7 @@ export default function VideoEditing({ service }: { service: Service }) {
             <h2>Things you may want to know.</h2>
           </div>
 
-          <div className="nxc-video__process-grid">
+          <ResponsiveCards grid="nxc-video__process-grid" label="service FAQs">
             {!faqs.length && <p>{isLoading ? "Loading FAQs..." : isError ? "FAQs temporarily unavailable." : "No FAQs available."}</p>}
             {faqs.map((faq) => (
               <article className="nxc-video__process-card" key={faq._id}>
@@ -297,7 +297,7 @@ export default function VideoEditing({ service }: { service: Service }) {
                 </div>
               </article>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* BACK LINK */}

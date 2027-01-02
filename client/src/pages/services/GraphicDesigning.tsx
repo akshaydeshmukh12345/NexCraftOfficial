@@ -13,7 +13,7 @@ import {
   Eye,
 } from "lucide-react";
 import OfferingCards from "./OfferingCards";
-import CardSlider from "./CardSlider";
+import CardSlider, { ResponsiveCards } from "./CardSlider";
 import "./GraphicDesigning.css";
 
 const process = [
@@ -111,7 +111,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
             <p>{service.description}</p>
 
             <div className="nxc-graphic__actions">
-              <Link to="/contact" className="nxc-graphic__button">
+              <Link to={"/contact?service=" + encodeURIComponent(service.slug) + "#project-enquiry"} className="nxc-graphic__button">
                 Discuss Your Project
                 <HoverArrow size={18} />
               </Link>
@@ -166,7 +166,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
             <h2>Creative thinking meets visual precision.</h2>
           </div>
 
-          <div className="nxc-graphic__grid">
+          <ResponsiveCards grid="nxc-graphic__grid" label="skills and expertise">
             {expertise.map((item) => (
               <ServiceCardLink title={item.title} className="nxc-graphic__card" key={item.title}>
                 <div className="nxc-graphic__card-top">
@@ -184,7 +184,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
                 </div>
               </ServiceCardLink>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* PROCESS */}
@@ -194,7 +194,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
             <h2>From an idea to a visual identity.</h2>
           </div>
 
-          <div className="nxc-graphic__process-grid">
+          <ResponsiveCards grid="nxc-graphic__process-grid" label="how we work">
             {process.map((step) => {
               const StepIcon = step.icon;
 
@@ -218,7 +218,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* TOOLS AND PLATFORMS */}
@@ -291,7 +291,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
             <h2>Things you may want to know.</h2>
           </div>
 
-          <div className="nxc-graphic__process-grid">
+          <ResponsiveCards grid="nxc-graphic__process-grid" label="service FAQs">
             {!faqs.length && <p>{isLoading ? "Loading FAQs..." : isError ? "FAQs temporarily unavailable." : "No FAQs available."}</p>}
             {faqs.map((faq) => (
               <article className="nxc-graphic__process-card" key={faq._id}>
@@ -309,7 +309,7 @@ export default function GraphicDesigning({ service }: { service: Service }) {
                 </div>
               </article>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* BACK LINK */}

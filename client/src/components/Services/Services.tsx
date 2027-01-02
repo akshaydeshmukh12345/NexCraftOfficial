@@ -1,7 +1,15 @@
-import { CategoryVisual } from "../ServiceVisual";
+import { ResponsiveCards } from "../../pages/services/CardSlider";
+import "../ServiceVisual.css";
 import "./Services.css";
 
 import { refreshServices, servicePath, useGetServicesQuery } from "../../services/baseApi";
+
+const artwork = {
+  "web-development": "web",
+  "digital-marketing": "marketing",
+  "video-editing": "video",
+  "graphic-design": "graphic",
+};
 
 const icons = { "web-development": "code", "digital-marketing": "marketing", "video-editing": "video", "graphic-design": "design" };
 
@@ -70,7 +78,7 @@ function Services() {
           </p>
         </div>
 
-        <div className="services__grid">
+        <ResponsiveCards grid="services__grid" label="services">
           {!services.length && <p>{isLoading ? "Loading services..." : isError ? "Services temporarily unavailable." : "No services available."}</p>}
           {services.map((service, index) => (
             <a
@@ -80,7 +88,13 @@ function Services() {
               style={{ "--card-index": index } as React.CSSProperties}
             >
               <div className="service-card__top">
-                <CategoryVisual category={service.category} />
+                <img
+                  className="service-category-art"
+                  src={`/images/expertise-${artwork[service.category]}.png`}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div className="service-card__icon">
                   <ServiceIcon type={icons[service.category]} />
                 </div>
@@ -99,7 +113,7 @@ function Services() {
               </div>
             </a>
           ))}
-        </div>
+        </ResponsiveCards>
       </div>
     </section>
   );

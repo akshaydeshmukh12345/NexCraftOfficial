@@ -1,4 +1,5 @@
-﻿.our-principles {
+.our-principles {
+  scroll-margin-top: 32px;
   width: 100%;
   max-width: 1668px;
   margin: 14px auto 0;
@@ -108,7 +109,12 @@
     border-color 0.3s ease;
 }
 
-.principle-card:hover {
+.principle-card:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.principle-card:is(:hover, :focus-visible) {
   transform: translateY(-5px);
   border-color: rgba(49, 92, 255, 0.2);
   box-shadow: 0 14px 30px rgba(49, 92, 255, 0.09);
@@ -318,7 +324,7 @@
     transition: none;
   }
 
-  .principle-card:hover {
+  .principle-card:is(:hover, :focus-visible) {
     transform: none;
   }
 }

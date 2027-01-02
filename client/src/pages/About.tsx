@@ -1,6 +1,6 @@
 import { Sparkles, Users, PenTool, Zap, BookOpen, BadgeCheck, Layers, Target, ListChecks, Eye, Rocket, Code2, Megaphone, Clapperboard, Palette } from "lucide-react";
 import HoverArrow from "../components/HoverArrow";
-import CardSlider from "./services/CardSlider";
+import CardSlider, { ResponsiveCards } from "./services/CardSlider";
 import "./About.css";
 
 const philosophyItems = [
@@ -133,7 +133,7 @@ export default function About() {
       </section>
 
       {/* VISION AND MISSION */}
-      <section className="about-purpose-grid">
+      <ResponsiveCards grid="about-purpose-grid" label="vision and mission" as="section">
         <article className="about-card about-purpose-card">
           <div className="about-icon-box">
             <Eye aria-hidden="true" size={29} />
@@ -167,7 +167,7 @@ export default function About() {
             </p>
           </div>
         </article>
-      </section>
+      </ResponsiveCards>
 
       {/* PHILOSOPHY */}
       <section id="why-nexcraft" className="about-card about-philosophy">
@@ -207,7 +207,7 @@ export default function About() {
           </h2>
         </div>
 
-        <div className="about-approach-grid">
+        <ResponsiveCards grid="about-approach-grid" label="our approach">
           {approachItems.map((item) => (
             <article className="about-mini-card" key={item.title}>
               <div className="about-icon-box about-icon-box--small">
@@ -220,7 +220,7 @@ export default function About() {
               </div>
             </article>
           ))}
-        </div>
+        </ResponsiveCards>
       </section>
 
       {/* CAPABILITIES */}
@@ -231,7 +231,7 @@ export default function About() {
           </h2>
         </div>
 
-        <div className="about-capabilities-grid">
+        <ResponsiveCards grid="about-capabilities-grid" label="capabilities">
           {capabilities.map((item) => {
             const Icon = icons[item.category] ?? Layers;
             return (
@@ -252,7 +252,7 @@ export default function About() {
               </a>
             );
           })}
-        </div>
+        </ResponsiveCards>
       </section>
     </main>
   );

@@ -321,3 +321,25 @@ export const deliverablesByCategory = {
     },
   ],
 } satisfies Record<Service["category"], { title: string; description: string; }[]>;
+
+export type Topic = { title: string; intro: string; audience: boolean; tags: string[] };
+
+export function getTopics(service: Service) {
+  const { category } = service;
+  const topics = new Map<string, Topic>();
+  for (const [lines, audience] of [[service.details, false], [service.suitableFor, true]] as const) {
+    for (const line of lines) {
+      const [title, description, tags] = line.split(" | ").map(part => part.trim());
+      const fallback = audience ? audienceCopy[category][title] : offerings.get(title)?.[1];
+      topics.set(topicSlug(title), {
+        title, audience, intro: description || fallback || service.description,
+        tags: tags?.split(",").map(tag => tag.trim()).filter(Boolean) ?? [],
+      });
+    }
+  }
+  for (const item of [...expertiseByCategory[category], ...deliverablesByCategory[category]]) {
+    const slug = topicSlug(item.title);
+    if (!topics.has(slug)) topics.set(slug, { title: item.title, intro: item.description, audience: false, tags: [] });
+  }
+  return topics;
+}

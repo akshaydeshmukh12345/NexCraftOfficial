@@ -185,6 +185,16 @@
 
 /* TOP ROW */
 
+.services .service-card__top:has(img.service-category-art) {
+  aspect-ratio: 16 / 9;
+}
+
+.service-card__top img.service-category-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .service-card__top {
   width: 100%;
 
@@ -255,6 +265,7 @@
 /* DESCRIPTION */
 
 .service-card__description {
+  flex: 1 0 auto;
   width: 100%;
   margin: 8px 0 0;
 
@@ -268,11 +279,12 @@
 /* TAGS */
 
 .service-card__tags {
+  flex: none;
   width: 100%;
 
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 5px;
 
   margin-top: auto;

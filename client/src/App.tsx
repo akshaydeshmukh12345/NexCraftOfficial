@@ -1,10 +1,15 @@
-import { CalendarDays, Fingerprint, List, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import PageSeo from "./PageSeo";
+import usePageScroll from "./usePageScroll";
+import { supportEmail } from "./contactDetails";
+import ClientPortal from "./pages/ClientPortal";
+import { CalendarDays, FileText, PenLine, Fingerprint, List, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { ProjectMedia } from "./components/CardMedia";
 import { lazy, Suspense, useEffect } from "react";
-import { refreshContent, useGetPortfolioProjectQuery, useGetPrivacyQuery, useGetServicesQuery, insightImage } from "./services/baseApi";
+import { refreshContent, useGetPortfolioProjectQuery, useGetLegalPageQuery, useGetServicesQuery, insightImage } from "./services/baseApi";
 import { Routes, Route, useParams } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
+import LogoIntro from "./components/LogoIntro/LogoIntro";
 import HoverArrow from "./components/HoverArrow";
 import Hero from "./components/Hero/Hero";
 import Services from "./components/Services/Services";
@@ -16,10 +21,13 @@ import FAQ from "./components/FAQ/FAQ";
 import Footer from "./components/Footer";
 
 import About from "./pages/About";
+import PrinciplePage from "./pages/PrinciplePage";
+import { principles } from "./pages/principles";
 import ServicesPage from "./pages/business/ServicesPage";
 import Portfolio from "./pages/Portfolio";
-import Insights from "./pages/Insights";
+import Insights, { LatestInsights } from "./pages/Insights";
 import Contact from "./pages/Contact";
+import TestimonialsPage from "./pages/TestimonialsPage";
 
 // Individual service detail pages
 import WebDevelopment from "./pages/services/WebDevelopment";
@@ -43,17 +51,18 @@ function HomePage() {
       <OurPrinciples />
       <OurApproach />
       <Testimonials />
+      <LatestInsights />
       <FAQ />
       <Footer />
     </main>
   );
 }
 
-function AboutPage() {
+function AboutPage({ children = <About /> }: { children?: React.ReactNode }) {
   return (
     <main className="home-page">
       <Navbar />
-      <About />
+      {children}
       <Footer />
     </main>
   );
@@ -111,15 +120,38 @@ function ContentPage({ children }: { children: React.ReactNode }) {
   );
 }
 
-function PrivacyPage() {
-  const { data, isLoading, isError } = useGetPrivacyQuery(undefined, refreshContent);
-  if (!data?.published) return <ContentPage>
+// Public guidance only. Unpublished editor copy never reaches the client.
+const termsGuide = {
+  kicker: "PROJECT GUIDE",
+  title: "Terms & Conditions",
+  lastUpdated: "",
+  intro: "Our standard terms are not currently published. For a specific project, ask our team for the written proposal or agreement. This guide explains what to check before work begins.",
+  sections: [
+    { heading: "Planning a project", body: "Tell us what you want to build, who will use it and what success looks like. A reference link, budget range and preferred launch date can help us understand your priorities." },
+    { heading: "Scope and deliverables", body: "Check which pages, designs, videos or campaigns the proposal includes. Ask which formats, source files and account access you will receive at handover." },
+    { heading: "Fees and timelines", body: "Confirm the estimate, payment milestones and delivery dates in writing. Ask about recurring costs such as hosting, domain renewals, software licences and ad spend." },
+    { heading: "Feedback and changes", body: "Agree on a point of contact for approvals. Before requesting additional work, check the included revisions and ask how a change would affect timing and cost." },
+    { heading: "Content and access", body: "Share only materials you have permission to use. Keep passwords and private customer records out of enquiry forms. Ask our team how to share project access securely." },
+    { heading: "After delivery", body: "Check who will manage updates, technical support and third-party subscriptions. For cancellations or refunds, refer to the written terms for your project or contact us for clarification." },
+  ],
+  contactTitle: "Questions about your project?",
+  contactBody: "Include your project name or proposal reference so we can identify the relevant terms.",
+  contactEmail: supportEmail,
+};
+
+function LegalPage({ terms = false }: { terms?: boolean }) {
+  const { currentData, isLoading, isError, refetch } = useGetLegalPageQuery(terms ? "terms" : "privacy-policy", refreshContent);
+  const data = currentData?.published ? currentData : terms && currentData ? termsGuide : null;
+  if (!data) return <ContentPage>
     <header className="about-card privacy-card" role="status">
-      <h1>Privacy Policy</h1>
-      <p>{isLoading ? "Loading policy..." : isError ? "Policy temporarily unavailable." : "No policy published yet."}</p>
+      <h1>{terms ? "Terms & Conditions" : "Privacy Policy"}</h1>
+      <p>{isLoading ? "Loading page..." : isError ? "This page is temporarily unavailable." : "No policy published yet."}</p>
+      {isError && <button className="about-primary-button" onClick={refetch}>Try again</button>}
     </header>
   </ContentPage>;
 
+  const MainIcon = terms ? FileText : ShieldCheck;
+  const DetailIcon = terms ? PenLine : Fingerprint;
   // The editor stores plain text. Group consecutive bullet lines without interpreting HTML.
   function policyText(value: string) {
     const blocks: { list: boolean; lines: string[] }[] = [];
@@ -155,9 +187,9 @@ function PrivacyPage() {
           {data.intro && <div className="privacy-copy">{policyText(data.intro)}</div>}
         </div>
         <div className="privacy-seal" aria-hidden="true">
-          <ShieldCheck size={88} strokeWidth={1.5} />
+          <MainIcon size={88} strokeWidth={1.5} />
           <LockKeyhole size={48} />
-          <Fingerprint size={54} />
+          <DetailIcon size={54} />
         </div>
       </header>
       <div className="privacy-layout">
@@ -179,6 +211,7 @@ function PrivacyPage() {
               <span>{data.contactEmail}</span><HoverArrow size={17} />
             </a>}
             {data.contactBody && <div className="privacy-copy">{policyText(data.contactBody)}</div>}
+            {terms && <a className="insights-read-link" href="/contact">Contact NexCraft <HoverArrow /></a>}
           </section>}
         </div>
       </div>
@@ -376,28 +409,48 @@ function useScrollReveals() {
 }
 
 function App() {
+  usePageScroll();
   useScrollReveals();
   return (
-    <Routes>
+    <>
+      <PageSeo />
+      <LogoIntro />
+      <Routes>
       {/* Existing routes */}
       <Route path="/" element={<HomePage />} />
       <Route path="/about" element={<AboutPage />} />
+      {principles.map(principle => (
+        <Route key={principle.path} path={principle.path} element={
+          <AboutPage><PrinciplePage principle={principle} /></AboutPage>
+        } />
+      ))}
       <Route path="/services" element={<ServiceOverviewPage />} />
       <Route path="/portfolio" element={<PortfolioPage />} />
       <Route path="/insights" element={<InsightsPage />} />
       <Route path="/insights/:slug" element={<InsightsPage />} />
+      <Route path="/testimonials" element={<AboutPage><TestimonialsPage /></AboutPage>} />
       <Route path="/contact" element={<ContactPage />} />
 
       <Route path="/services/:slug" element={<ServiceDetail />} />
       <Route path="/services/:slug/:topic" element={<ServiceDetail />} />
       <Route path="/portfolio/:slug" element={<PortfolioDetail />} />
-      <Route path="/privacy" element={<PrivacyPage />} />
-      <Route path="/privacy-policy" element={<PrivacyPage />} />
-      <Route path="/terms" element={<ContentPage>
-        <h1>Terms &amp; Conditions</h1>
-        <a href="/contact">Contact us for terms and conditions</a>
+      <Route path="/portal" element={<ContentPage><ClientPortal /></ContentPage>} />
+      <Route path="/privacy" element={<LegalPage />} />
+      <Route path="/privacy-policy" element={<LegalPage />} />
+      <Route path="/terms" element={<LegalPage terms />} />
+      <Route path="*" element={<ContentPage>
+        <div className="insights-story">
+          <span className="insights-eyebrow">404</span>
+          <h1>Page not found</h1>
+          <p>This link may be outdated. You can head home or explore our services.</p>
+          <div className="contact-hero-actions">
+            <a className="about-primary-button" href="/">Back to home <HoverArrow /></a>
+            <a className="insights-read-link" href="/services">Explore services <HoverArrow /></a>
+          </div>
+        </div>
       </ContentPage>} />
-    </Routes>
+      </Routes>
+    </>
   );
 }
 

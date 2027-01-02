@@ -1,3 +1,4 @@
+import { ResponsiveCards } from "../../pages/services/CardSlider";
 import { ProjectMedia } from "../CardMedia";
 import HoverArrow from "../HoverArrow";
 import "./OurWork.css";
@@ -27,7 +28,7 @@ function OurWork() {
           </a>
         </div>
 
-        <div className="our-work__grid">
+        <ResponsiveCards grid="our-work__grid" label="featured projects">
           {!projects.length && <p>{isLoading ? "Loading projects..." : isError ? "Projects temporarily unavailable." : "No projects published yet."}</p>}
           {projects.slice(0, 3).map((project, index) => (
             <a
@@ -57,7 +58,7 @@ function OurWork() {
               </span>
             </a>
           ))}
-        </div>
+        </ResponsiveCards>
       </div>
     </section>
   );

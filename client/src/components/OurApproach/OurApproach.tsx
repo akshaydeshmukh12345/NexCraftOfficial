@@ -1,3 +1,4 @@
+import { ResponsiveCards } from "../../pages/services/CardSlider";
 import {
   Search,
   ListChecks,
@@ -110,7 +111,7 @@ function OurApproach() {
               <p>Different skills, connected by purpose.</p>
             </div>
 
-            <div className="our-approach__points">
+            <ResponsiveCards grid="our-approach__points" label="our philosophy">
               {approachPoints.map((point) => (
                 <article className="approach-point" key={point.number}>
                   <div className="approach-point__content">
@@ -122,7 +123,7 @@ function OurApproach() {
                   </div>
                 </article>
               ))}
-            </div>
+            </ResponsiveCards>
           </div>
         </div>
 

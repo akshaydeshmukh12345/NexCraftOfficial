@@ -200,6 +200,66 @@
   list-style: none;
 }
 
+.footer__service-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 205px;
+  gap: 8px;
+}
+
+.footer__service-row button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: #315cff;
+  background: transparent;
+  cursor: pointer;
+}
+
+.footer__service-row button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: #315cff14;
+}
+
+.footer__service-row button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.footer__column .footer__skills[hidden] {
+  display: none;
+}
+
+.footer__column .footer__skills {
+  gap: 3px;
+  margin: 5px 0 2px 4px;
+  padding-left: 12px;
+  border-left: 2px solid #315cff30;
+}
+
+.footer__skills li a {
+  display: inline-block;
+  padding-block: 4px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .footer__service-row button svg { transition: transform 0.2s ease; }
+}
+
+.footer__blog {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+
+.footer__blog h3 { margin-bottom: 10px; }
+.footer__blog ul { gap: 8px; }
+.footer__blog li a { line-height: 1.5; }
+
 .footer__column li {
   margin: 0;
   padding: 0;

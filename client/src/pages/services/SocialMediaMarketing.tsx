@@ -13,7 +13,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import OfferingCards from "./OfferingCards";
-import CardSlider from "./CardSlider";
+import CardSlider, { ResponsiveCards } from "./CardSlider";
 import "./SocialMediaMarketing.css";
 
 const process = [
@@ -111,7 +111,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
             <p>{service.description}</p>
 
             <div className="nxc-smm__actions">
-              <Link to="/contact" className="nxc-smm__button">
+              <Link to={"/contact?service=" + encodeURIComponent(service.slug) + "#project-enquiry"} className="nxc-smm__button">
                 Discuss Your Project
                 <HoverArrow size={18} />
               </Link>
@@ -164,7 +164,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
             <h2>Strategy, creativity and performance.</h2>
           </div>
 
-          <div className="nxc-smm__grid">
+          <ResponsiveCards grid="nxc-smm__grid" label="skills and expertise">
             {expertise.map((item) => (
               <ServiceCardLink title={item.title} className="nxc-smm__card" key={item.title}>
                 <div className="nxc-smm__card-top">
@@ -182,7 +182,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
                 </div>
               </ServiceCardLink>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* PROCESS */}
@@ -192,7 +192,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
             <h2>A clear strategy. Consistent execution.</h2>
           </div>
 
-          <div className="nxc-smm__process-grid">
+          <ResponsiveCards grid="nxc-smm__process-grid" label="how we work">
             {process.map((step) => {
               const StepIcon = step.icon;
 
@@ -213,7 +213,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
                 </article>
               );
             })}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* TOOLS AND PLATFORMS */}
@@ -282,7 +282,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
             <h2>Things you may want to know.</h2>
           </div>
 
-          <div className="nxc-smm__process-grid">
+          <ResponsiveCards grid="nxc-smm__process-grid" label="service FAQs">
             {!faqs.length && <p>{isLoading ? "Loading FAQs..." : isError ? "FAQs temporarily unavailable." : "No FAQs available."}</p>}
             {faqs.map((faq) => (
               <article className="nxc-smm__process-card" key={faq._id}>
@@ -300,7 +300,7 @@ export default function SocialMediaMarketing({ service }: { service: Service }) 
                 </div>
               </article>
             ))}
-          </div>
+          </ResponsiveCards>
         </section>
 
         {/* BACK LINK */}

@@ -1,3 +1,4 @@
+import { ResponsiveCards } from "../../pages/services/CardSlider";
 import HoverArrow from "../HoverArrow";
 import { useState } from "react";
 import "./FAQ.css";
@@ -55,7 +56,7 @@ function FAQ() {
                 Discover what we can create together.
               </p>
 
-              <div className="faq__services-grid">
+              <ResponsiveCards grid="faq__services-grid" label="explore services">
                 {services.map((service) => (
                   <a href={servicePath(service)} key={service._id}>
 
@@ -64,7 +65,7 @@ function FAQ() {
                     <span className="faq__service-arrow"><HoverArrow /></span>
                   </a>
                 ))}
-              </div>
+              </ResponsiveCards>
             </div>
           </div>
 

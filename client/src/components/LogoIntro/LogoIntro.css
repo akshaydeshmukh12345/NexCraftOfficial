@@ -1,0 +1,155 @@
+.nx-intro {
+  --mark-size: clamp(94px, 16vmin, 148px);
+  --word-size: clamp(32px, 5vmin, 46px);
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 46%, #fff 0%, #ffffff80 32%, transparent 68%),
+    linear-gradient(135deg, #f5f9ff, var(--color-bg, #eaf0ff) 55%, #e1ecff);
+  touch-action: none;
+}
+
+.nx-intro__content {
+  position: relative;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  animation: nxIntroAlign 600ms 780ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.nx-intro__content::before {
+  content: "";
+  position: absolute;
+  inset: -75%;
+  background: radial-gradient(circle, #315efb24, #315efb0a 45%, transparent 70%);
+  animation: nxIntroLight 1050ms ease-out both;
+}
+
+.nx-intro__symbol-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.nx-intro__symbol {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  transform-origin: center;
+  animation: nxIntroEmblem 1280ms both;
+}
+
+.nx-intro__wordmark {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--font-heading, "Manrope", sans-serif);
+  font-size: var(--word-size);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+  color: #14264b;
+  animation: nxIntroWordmark 560ms 940ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.nx-intro__wordmark-accent { color: #315efb; }
+
+@keyframes nxIntroEmblem {
+  0% {
+    opacity: 0;
+    transform: rotate(-220deg) scale(.15);
+    animation-timing-function: cubic-bezier(.45, 0, .17, 1);
+  }
+  24% { opacity: 1; }
+  82% {
+    transform: rotate(3deg) scale(1.012);
+    animation-timing-function: ease-out;
+  }
+  100% { opacity: 1; transform: rotate(0) scale(1); }
+}
+
+@keyframes nxIntroLight {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Centre the emblem alone first, then centre the complete lockup. */
+@keyframes nxIntroAlign {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(-8px - var(--word-size) * .56)); }
+}
+
+@keyframes nxIntroWordmark {
+  from { opacity: 0; transform: translateY(16px); clip-path: inset(0 0 100%); }
+  to { opacity: 1; transform: translateY(0); clip-path: inset(0); }
+}
+
+/* The expanding hole exposes the live page. Opacity also covers older browsers
+   without composite masks. Finish before the component's 950ms cleanup. */
+.nx-intro--exit {
+  animation: nxIntroDissolve 900ms ease-out both;
+}
+
+@supports (mask-composite: exclude) {
+  .nx-intro--exit {
+    mask-image: radial-gradient(circle closest-side, black 85%, transparent 100%),
+      linear-gradient(black, black);
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-composite: exclude;
+    animation: nxIntroOpen 600ms 300ms cubic-bezier(.44, 0, .22, 1) both,
+      nxIntroDissolve 900ms ease-out both;
+  }
+}
+
+.nx-intro--exit .nx-intro__content {
+  animation: nxIntroRecenter 220ms ease-in-out both;
+}
+
+.nx-intro--exit .nx-intro__wordmark {
+  animation: nxIntroWordmarkOut 170ms ease-in both;
+}
+
+.nx-intro--exit .nx-intro__symbol-wrap {
+  animation: nxIntroExpand 850ms both;
+}
+
+@keyframes nxIntroRecenter {
+  from { transform: translateY(calc(-8px - var(--word-size) * .56)); }
+  to { transform: translateY(0); }
+}
+
+@keyframes nxIntroWordmarkOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes nxIntroExpand {
+  0% { transform: scale(1); opacity: 1; animation-timing-function: cubic-bezier(.62, 0, .65, 1); }
+  24% { transform: scale(1.12); opacity: 1; animation-timing-function: cubic-bezier(.65, .01, .4, 1); }
+  48% { opacity: .24; }
+  82% { opacity: 0; }
+  100% { transform: scale(30); opacity: 0; }
+}
+
+@keyframes nxIntroOpen {
+  from { mask-size: 0 0, 100% 100%; }
+  to { mask-size: 175vmax 175vmax, 100% 100%; }
+}
+
+@keyframes nxIntroDissolve {
+  0%, 42% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-intro { display: none; }
+}

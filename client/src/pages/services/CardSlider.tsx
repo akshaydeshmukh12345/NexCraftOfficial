@@ -1,5 +1,5 @@
 import HoverArrow from "../../components/HoverArrow";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Children, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import "./CardSlider.css";
 
@@ -9,6 +9,25 @@ type CardSliderProps = {
   compact?: boolean;
   className?: string;
 };
+
+const smallScreen = window.matchMedia("(max-width: 1024px)");
+function subscribeToWidth(notify: () => void) {
+  smallScreen.addEventListener("change", notify);
+  return () => smallScreen.removeEventListener("change", notify);
+}
+
+type ResponsiveCardsProps = Pick<CardSliderProps, "children" | "label"> & {
+  grid: string;
+  as?: "div" | "section";
+};
+
+export function ResponsiveCards({ grid, label, children, as: Grid = "div" }: ResponsiveCardsProps) {
+  const slide = useSyncExternalStore(subscribeToWidth, () => smallScreen.matches);
+  if (!slide || Children.toArray(children).length < 2) {
+    return <Grid className={grid}>{children}</Grid>;
+  }
+  return <CardSlider label={label} className={grid + " nxc-card-slider--responsive"}>{children}</CardSlider>;
+}
 
 export default function CardSlider({
   children,

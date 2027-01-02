@@ -19,10 +19,10 @@ import {
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   refreshContent, useGetInsightQuery, useGetInsightsQuery, useSubscribeNewsletterMutation,
-  type Insight,
+  type Insight, type InsightSummary,
 } from "../services/baseApi";
 
-import CardSlider from "./services/CardSlider";
+import CardSlider, { ResponsiveCards } from "./services/CardSlider";
 import "./Insights.css";
 
 const categoryIcons: Record<string, typeof Code2> = {
@@ -93,6 +93,15 @@ function formatArticle(html: string) {
       item.append(heading);
     });
   }
+  // The article title is the page's only H1, even for older CMS markup.
+  let level = 1;
+  for (const node of root.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
+    level = Math.min(level + 1, Math.max(2, Number(node.tagName[1])));
+    if (node.tagName === "H" + level) continue;
+    const heading = document.createElement("h" + level);
+    heading.append(...node.childNodes);
+    node.replaceWith(heading);
+  }
   return template.innerHTML;
 }
 
@@ -115,9 +124,9 @@ function Article({ slug }: { slug: string }) {
               <span><CalendarDays size={15} />{formatDate(article.publishedAt)}</span>
               <span><Clock3 size={15} />{article.readTime} min read</span>
             </div>
-            {article.image && <div className="insights-featured-image">
+            <div className="insights-featured-image">
               <CardMedia src={article.image} title={article.title} loading="eager" />
-            </div>}
+            </div>
             {/* Only server-sanitized article HTML is returned by the detail API. */}
             <div className="insights-article-body" dangerouslySetInnerHTML={{ __html: content }} />
           </article>
@@ -131,76 +140,91 @@ function Article({ slug }: { slug: string }) {
   );
 }
 
+function articleLink(article: Insight) {
+  return "/insights/" + encodeURIComponent(article.slug);
+}
+
+function InsightCard({ article, home = false }: { article: InsightSummary; home?: boolean }) {
+  const href = articleLink(article);
+  return (
+    <article className="insights-article-card">
+      <a href={href} className="insights-card-image">
+        <CardMedia src={article.image} fallback={article.thumbnail} title={article.title} />
+      </a>
+      <div className="insights-card-content">
+        <span className="insights-card-category">{article.category}</span>
+        <a href={href} className="insights-card-title"><h3>{article.title}</h3></a>
+        <p>{article.excerpt || article.description}</p>
+        <div className="insights-card-footer">
+          <div className="insights-card-meta">
+            <span><Clock3 size={14} />{article.readTime} min read</span>
+            <span><CalendarDays size={14} />{formatDate(article.publishedAt)}</span>
+          </div>
+          <a href={href} className={home ? "insights-read-link" : "insights-card-arrow"}
+            aria-label={home ? "Read Article: " + article.title : "Read " + article.title}>
+            {home && "Read Article"}<HoverArrow size={18} />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function LatestInsights() {
+  const { currentData, isLoading, isError, refetch } = useGetInsightsQuery({ latest: true }, refreshContent);
+  return (
+    <section id="blog" className="our-work latest-insights" aria-labelledby="latest-insights-title">
+      <div className="our-work__container">
+        <div className="our-work__header">
+          <div className="our-work__heading-content">
+            <span className="our-work__eyebrow">Insights</span>
+            <h2 className="our-work__title" id="latest-insights-title">Latest Blog Posts</h2>
+          </div>
+          <a href="/insights" className="our-work__view-all">
+            View All Insights <span aria-hidden="true"><HoverArrow /></span>
+          </a>
+        </div>
+        {isLoading ? <p role="status">Loading articles...</p>
+          : isError ? <p role="alert">Unable to load articles. <button type="button" className="insights-secondary-btn" onClick={refetch}>Try again</button></p>
+          : currentData?.insights.length ? (
+            <ResponsiveCards grid="insights-articles-grid" label="latest blog posts">
+              {currentData.insights.map(article => <InsightCard key={article._id} article={article} home />)}
+            </ResponsiveCards>
+          ) : <p role="status">No articles published yet.</p>}
+      </div>
+    </section>
+  );
+}
+
 function InsightList() {
   const [params, setParams] = useSearchParams();
+  const search = params.get("search")?.trim() || "";
   const selected = params.get("category") || "";
   function setActiveCategory(category: string) {
     const next = new URLSearchParams(params);
     if (category) next.set("category", category);
     else next.delete("category");
-    setParams(next, { preventScrollReset: true });
+    setParams(next, { preventScrollReset: true, state: { keepScroll: true } });
   }
   const { currentData, data, isFetching, isError } = useGetInsightsQuery({
     category: selected || undefined,
-    search: params.get("search")?.trim() || undefined,
+    search: search || undefined,
   }, refreshContent);
   const loading = isFetching && !currentData;
   const categories = data?.categories ?? [];
   const activeCategory = categories.find((name) => name.toLowerCase() === selected.toLowerCase()) || selected;
-  const featuredInsight = currentData?.featuredInsight;
+  const featuredInsight = isError ? null : currentData?.featuredInsight;
   const error = isError ? "Unable to load insights." : "";
   const [subscribe, { isLoading: subscribing }] = useSubscribeNewsletterMutation();
   const [email, setEmail] = useState("");
   const [subscriptionMessage, setSubscriptionMessage] = useState("");
   const [subscriptionError, setSubscriptionError] = useState(false);
 
-  const articleLink = (article: Insight) => "/insights/" + encodeURIComponent(article.slug);
   const visibleInsights = (currentData?.insights ?? []).filter(
     (article) => article._id !== featuredInsight?._id,
   );
 
-  const articleCards = visibleInsights.map((article) => (
-    <article
-      className="insights-article-card"
-      key={article._id}
-    >
-      <a href={articleLink(article)} className="insights-card-image">
-        <CardMedia src={article.image} fallback={article.thumbnail} title={article.title} />
-      </a>
-
-      <div className="insights-card-content">
-        <span className="insights-card-category">{article.category}</span>
-
-        <a href={articleLink(article)} className="insights-card-title">
-          <h3>{article.title}</h3>
-        </a>
-
-        <p>{article.description}</p>
-
-        <div className="insights-card-footer">
-          <div className="insights-card-meta">
-            <span>
-              <Clock3 size={14} />
-              {article.readTime ?? "—"} min read
-            </span>
-
-            <span>
-              <CalendarDays size={14} />
-              {formatDate(article.publishedAt)}
-            </span>
-          </div>
-
-          <a
-            href={articleLink(article)}
-            className="insights-card-arrow"
-            aria-label={`Read ${article.title}`}
-          >
-            <HoverArrow size={18} />
-          </a>
-        </div>
-      </div>
-    </article>
-  ));
+  const articleCards = visibleInsights.map(article => <InsightCard key={article._id} article={article} />);
 
   async function handleSubscribe(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -244,7 +268,7 @@ function InsightList() {
             </p>
 
             <div className="insights-hero-actions">
-              <a href="#insights-articles" className="insights-primary-btn">
+              <a href="#insights-browse" className="insights-primary-btn">
                 Explore Articles
                 <HoverArrow size={17} />
               </a>
@@ -306,7 +330,7 @@ function InsightList() {
 
         {/* FEATURED INSIGHT */}
 
-        <section className="insights-featured-section">
+        {(loading || featuredInsight) && <section className="insights-featured-section">
           {loading ? (
             <div className="insights-featured-skeleton">
               <div className="insights-featured-skeleton-image" />
@@ -355,21 +379,32 @@ function InsightList() {
                 </div>
               </div>
             </>
-          ) : (
-            <div className="insights-featured-empty">
-              <BookOpen size={30} />
-              <h3>Featured insights coming soon</h3>
-              <p>Published articles will appear here.</p>
-            </div>
-          )}
-        </section>
+          ) : null}
+        </section>}
 
         {/* CATEGORIES */}
 
-        <section className="insights-category-section">
+        <section className="insights-category-section" id="insights-browse">
           <h2>
             Browse by <span>Category</span>
           </h2>
+
+          <form key={search} role="search" className="insights-search" onSubmit={event => {
+            event.preventDefault();
+            const term = String(new FormData(event.currentTarget).get("search") || "").trim();
+            const next = new URLSearchParams(params);
+            if (term) next.set("search", term);
+            else next.delete("search");
+            setParams(next, { preventScrollReset: true, state: { keepScroll: true } });
+          }}>
+            <input name="search" type="search" aria-label="Search insights" defaultValue={search} placeholder="Search articles" />
+            <button className="insights-primary-btn" type="submit" aria-label="Search"><Search size={16} /></button>
+            {search && <button type="button" className="insights-secondary-btn" onClick={() => {
+              const next = new URLSearchParams(params);
+              next.delete("search");
+              setParams(next, { preventScrollReset: true, state: { keepScroll: true } });
+            }}>Clear</button>}
+          </form>
 
           <div className="insights-category-list">
             <button
@@ -429,10 +464,10 @@ function InsightList() {
               <h3>Insights are temporarily unavailable</h3>
               <p>{error}</p>
             </div>
-          ) : currentData?.insights.length ? (
+          ) : featuredInsight && !visibleInsights.length ? null : visibleInsights.length ? (
             visibleInsights.length > 1 ? (
               <CardSlider
-                key={activeCategory}
+                key={JSON.stringify([activeCategory, search])}
                 label="Insights articles"
                 className="insights-articles-slider"
               >
@@ -445,7 +480,7 @@ function InsightList() {
             <div className="insights-empty-state">
               <BookOpen size={32} />
               <h3>No articles found</h3>
-              <p>There are currently no articles in this category.</p>
+              <p>{search ? "Try a different search or clear the search field." : activeCategory ? "There are currently no articles in this category." : "No articles published yet."}</p>
             </div>
           )}
         </section>

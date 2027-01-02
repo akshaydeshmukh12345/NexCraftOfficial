@@ -1,0 +1,55 @@
+/* Keep off-screen menu transitions within the portal viewport on resize. */
+.home-page:has(.client-portal) { overflow-x: clip; }
+
+.client-portal.privacy-card {
+  width: min(100%, 760px);
+  margin: clamp(20px, 5vw, 72px) auto;
+  padding: clamp(20px, 4vw, 48px);
+  overflow-wrap: anywhere;
+}
+.client-portal h1 {
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  line-height: 1.14;
+  margin: 18px 0 12px;
+}
+.client-portal label {
+  display: block;
+  font-weight: 700;
+  margin: 24px 0 8px;
+}
+.client-portal input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px;
+  font: inherit;
+  color: inherit;
+  background: #ffffffad;
+  border: 1px solid #b4caff;
+  border-radius: 14px;
+}
+.client-portal progress {
+  width: 100%;
+  accent-color: #365bff;
+}
+.client-portal dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+.client-portal dl div {
+  background: #ffffff85;
+  border: 1px solid white;
+  border-radius: 16px;
+  padding: 16px;
+}
+.client-portal dd {
+  margin: 6px 0 0;
+  font-weight: 800;
+}
+.client-portal dl div:nth-child(-n+2) dd {
+  text-transform: capitalize;
+}
+.client-portal button { margin-top: 20px; }
+.client-portal [role="alert"] { color: #922046; margin-top: 12px; }
